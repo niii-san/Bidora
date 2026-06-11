@@ -1,0 +1,28 @@
+{
+    "name": "bidora-server",
+    "version": "0.0.1",
+    "description": "Bidora server",
+    "main": "server.ts",
+    "scripts": {
+        "build": "tsc",
+        "start": "node dist/server.js",
+        "dev": "nodemon --watch 'src/**/*.ts' --exec 'ts-node' src/server.ts",
+        "lint": "eslint 'src/**/*.ts'"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "dependencies": {
+        "dotenv": "^17.4.2",
+        "express": "^5.2.1"
+    },
+    "devDependencies": {
+        "@types/express": "^5.0.6",
+        "@types/node": "^25.9.3",
+        "eslint": "^10.4.1",
+        "nodemon": "^3.1.14",
+        "prettier": "^3.8.4",
+        "ts-node": "^10.9.2",
+        "typescript": "^6.0.3"
+    }
+}
