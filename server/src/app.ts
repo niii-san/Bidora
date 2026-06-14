@@ -3,7 +3,7 @@ import {
     errorHandlerMiddleware,
     requestContextMiddleware
 } from "./middlewares";
-import { notFoundHandler, HttpSuccess, HttpError } from "./lib";
+import { notFoundHandler, HttpSuccess, HttpError } from "./utils";
 
 const app = express();
 

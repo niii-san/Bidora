@@ -1,4 +1,4 @@
-import { Meta, Pagination, ErrorDetail } from "../../types";
+import { Meta, Pagination, ErrorDetail } from "../types";
 
 export class HttpSuccess<T = unknown> {
     success = true;

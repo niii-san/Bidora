@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
-import { HttpError } from "./utils/http";
-import { asyncHandler } from "./utils/async-handler";
+import { HttpError } from "./http";
+import { asyncHandler } from "./async-handler";
 
 export const notFoundHandler = asyncHandler((req: Request, _res: Response) => {
     throw new HttpError(

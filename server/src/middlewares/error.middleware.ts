@@ -1,5 +1,5 @@
 import { Response, Request, NextFunction } from "express";
-import { HttpError } from "../lib";
+import { HttpError } from "../utils";
 import { ENV } from "../config";
 
 const isDev = ENV.NODE_ENV === "development";
