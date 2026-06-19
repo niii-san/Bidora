@@ -3,13 +3,17 @@ import {
     errorHandlerMiddleware,
     requestContextMiddleware
 } from "./middlewares";
-import { notFoundHandler, HttpSuccess, HttpError } from "./utils";
+import { notFoundHandler, HttpSuccess } from "./utils";
+import cors from "cors";
+import { corsOptions } from "./config";
 
 const app = express();
 
 app.use(requestContextMiddleware);
 app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: true }));
+
+app.use(cors(corsOptions));
 
 app.get("/", (req, res: Response) => {
     return res
@@ -23,6 +27,10 @@ app.get("/", (req, res: Response) => {
             )
         );
 });
+
+// Routers
+import { v1Router } from "./routers";
+app.use("/api/v1", v1Router);
 
 app.use(notFoundHandler);
 app.use(errorHandlerMiddleware);
