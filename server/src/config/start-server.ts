@@ -1,9 +1,11 @@
 import app from "../app";
+import { initializePostgresDatabase } from "../db";
 import { ENV } from "./env";
 import { connectRedisClient } from "./redis-client";
 
 export const startServer = async () => {
     try {
+        await initializePostgresDatabase();
         await connectRedisClient();
 
         app.listen(ENV.PORT, async () => {
@@ -14,6 +16,7 @@ export const startServer = async () => {
     } catch (error) {
         console.log(
             `ERROR! Failed to start Server, Something went wrong`,
+            error
         );
     }
 };
