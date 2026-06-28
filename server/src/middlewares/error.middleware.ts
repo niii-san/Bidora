@@ -1,6 +1,7 @@
 import { Response, Request, NextFunction } from "express";
 import { HttpError } from "../utils";
 import { ENV } from "../config";
+import { ErrorCodes } from "../constants";
 
 const isDev = ENV.NODE_ENV === "development";
 
@@ -13,11 +14,18 @@ export function errorHandlerMiddleware(
     const isHttpErrorInstance = err instanceof HttpError;
     const statusCode = isHttpErrorInstance ? err.statusCode : 500;
 
-    let error = isHttpErrorInstance
-        ? err
+    const body = isHttpErrorInstance
+        ? {
+              success: false,
+              statusCode: err.statusCode,
+              errorCode: err.errorCode,
+              errors: err.errors ?? [],
+              message: err.message,
+              meta: req.meta
+          }
         : {
               success: false,
-              statusCode: statusCode,
+              statusCode: 500,
               errorCode: "INTERNAL_SERVER_ERROR",
               errors: [],
               message:
@@ -26,7 +34,7 @@ export function errorHandlerMiddleware(
           };
 
     return res.status(statusCode).json({
-        ...error,
+        ...body,
         ...(isDev && {
             stack: err.stack,
             context: {

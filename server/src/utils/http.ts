@@ -39,21 +39,18 @@ export class HttpError extends Error {
     errorCode: string;
     errors: ErrorDetail[];
     message: string;
-    meta: Meta;
 
     constructor(
         statusCode: number,
         errorCode: string,
-        errors: any,
         message: string,
-        meta: Meta
+        errors: ErrorDetail[]
     ) {
         super(message);
         this.statusCode = statusCode;
         this.errorCode = errorCode;
-        this.errors = errors;
         this.message = message;
-        this.meta = meta;
+        this.errors = errors;
     }
 
     toJSON() {
@@ -61,9 +58,8 @@ export class HttpError extends Error {
             success: this.success,
             statusCode: this.statusCode,
             errorCode: this.errorCode,
-            errors: this.errors,
             message: this.message,
-            meta: this.meta
+            errors: this.errors
         };
     }
 }
