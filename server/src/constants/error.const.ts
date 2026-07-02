@@ -7,6 +7,10 @@ export const ErrorCodes = {
         unauthorized: {
             code: "#auth.unauthorized",
             statusCode: 401
+        },
+        accountLocked: {
+            code: "#auth.accountLocked",
+            statusCode: 429
         }
     },
     input: {

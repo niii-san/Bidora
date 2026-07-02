@@ -7,7 +7,14 @@ export const ENV = {
     NODE_ENV: envRequired("NODE_ENV"),
     ALLOWED_ORIGINS: envRequired("ALLOWED_ORIGINS").split(","),
     POSTGRES_DATABASE_URL: envRequired("POSTGRES_DATABASE_URL"),
-    MONGO_DATABASE_URL: envRequired("MONGO_DATABASE_URL")
+
+    AUTH_ACCESS_TOKEN_SECRET: envRequired("AUTH_ACCESS_TOKEN_SECRET"),
+    AUTH_ACCESS_TOKEN_EXPIRY: envRequired("AUTH_ACCESS_TOKEN_EXPIRY"),
+    AUTH_REFRESH_TOKEN_SECRET: envRequired("AUTH_REFRESH_TOKEN_SECRET"),
+    AUTH_REFRESH_TOKEN_EXPIRY: envRequired("AUTH_REFRESH_TOKEN_EXPIRY"),
+    AUTH_ALLOWED_LOGIN_ATTEMPTS: parseInt(
+        envRequired("AUTH_ALLOWED_LOGIN_ATTEMPTS")
+    )
 };
 
 function envRequired(name: string): string {

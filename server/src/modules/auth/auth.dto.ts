@@ -4,3 +4,7 @@ export interface SignupDto {
     emailAddress: string;
     password: string;
 }
+export interface LoginDto {
+    emailAddress: string;
+    password: string;
+}

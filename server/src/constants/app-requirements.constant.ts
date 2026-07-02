@@ -22,9 +22,9 @@ const AppRequirements = {
                         "Password too long, must be 24 characters or less"
                 },
                 min: {
-                    value: 6,
+                    value: 8,
                     errorMessage:
-                        "Password too short, must be 6 characters or longer"
+                        "Password too short, must be 8 characters or longer"
                 }
             }
         }

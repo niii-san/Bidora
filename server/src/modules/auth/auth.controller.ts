@@ -3,6 +3,7 @@ import { asyncHandler, HttpError, HttpSuccess } from "../../utils";
 import { AuthService } from "./auth.service";
 import { ErrorDetail } from "../../types";
 import { AppRequirements, ErrorCodes } from "../../constants";
+import { ENV } from "../../config";
 
 export class AuthController {
     constructor(private service: AuthService) {}
@@ -140,5 +141,65 @@ export class AuthController {
             );
     });
 
-    login = asyncHandler(async (req: Request, res: Response) => {});
+    login = asyncHandler(async (req: Request, res: Response) => {
+        const { emailAddress, password } = req.body;
+
+        if (!emailAddress?.trim() || !password) {
+            throw new HttpError(
+                400,
+                ErrorCodes.input.invalid.code,
+                "Email address and password are required",
+                [
+                    {
+                        field: "emailAddress",
+                        code: ErrorCodes.input.invalid.code,
+                        message: "Email address is required"
+                    },
+                    {
+                        field: "password",
+                        code: ErrorCodes.input.invalid.code,
+                        message: "Password is required"
+                    }
+                ]
+            );
+        }
+
+        if (
+            password.length < AppRequirements.auth.password.length.min.value ||
+            password.length > AppRequirements.auth.password.length.max.value
+        ) {
+            throw new HttpError(
+                400,
+                ErrorCodes.input.invalid.code,
+                "Invalid credentials",
+                []
+            );
+        }
+
+        const serviceResponse = await this.service.loginUser({
+            emailAddress: emailAddress.trim().toLowerCase(),
+            password
+        });
+
+        return res
+            .status(200)
+            .cookie("accessToken", serviceResponse.tokens.accessToken, {
+                httpOnly: true,
+                secure: ENV.NODE_ENV === "production",
+                sameSite: "strict"
+            })
+            .cookie("refreshToken", serviceResponse.tokens.refreshToken, {
+                httpOnly: true,
+                secure: ENV.NODE_ENV === "production",
+                sameSite: "strict"
+            })
+            .json(
+                new HttpSuccess(
+                    200,
+                    "User logged in successfully",
+                    serviceResponse,
+                    req.meta
+                )
+            );
+    });
 }
