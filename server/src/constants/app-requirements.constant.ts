@@ -74,6 +74,83 @@ const AppRequirements = {
             }
         }
     },
+    listing: {
+        title: {
+            length: {
+                min: {
+                    value: 5,
+                    errorMessage:
+                        "Title too short, must be 5 characters or more"
+                },
+                max: {
+                    value: 120,
+                    errorMessage:
+                        "Title too long, must be 120 characters or less"
+                }
+            }
+        },
+        description: {
+            length: {
+                min: {
+                    value: 20,
+                    errorMessage:
+                        "Description too short, must be 20 characters or more"
+                },
+                max: {
+                    value: 5000,
+                    errorMessage:
+                        "Description too long, must be 5000 characters or less"
+                }
+            }
+        },
+        price: {
+            min: {
+                value: 10,
+                errorMessage: "Price must be at least Rs 10"
+            },
+            max: {
+                value: 100_000_000,
+                errorMessage: "Price must be Rs 10,00,00,000 or less"
+            }
+        },
+        durationHours: {
+            min: {
+                value: 1,
+                errorMessage: "Auction must run for at least 1 hour"
+            },
+            max: {
+                value: 336,
+                errorMessage: "Auction can run for at most 14 days (336 hours)"
+            }
+        },
+        scheduleAheadDays: {
+            max: {
+                value: 30,
+                errorMessage:
+                    "Start time can be at most 30 days in the future"
+            }
+        },
+        antiSnipeSeconds: {
+            min: {
+                value: 30,
+                errorMessage: "Anti-sniping values must be at least 30 seconds"
+            },
+            max: {
+                value: 3600,
+                errorMessage:
+                    "Anti-sniping values must be at most 3600 seconds (1 hour)"
+            }
+        },
+        location: {
+            length: {
+                max: {
+                    value: 120,
+                    errorMessage:
+                        "Location too long, must be 120 characters or less"
+                }
+            }
+        }
+    },
     media: {
         image: {
             allowedMimeTypes: {

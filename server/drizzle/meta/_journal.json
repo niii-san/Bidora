@@ -57,6 +57,13 @@
       "when": 1783197297907,
       "tag": "0007_big_wallop",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1783198081209,
+      "tag": "0008_marvelous_rattler",
+      "breakpoints": true
     }
   ]
 }

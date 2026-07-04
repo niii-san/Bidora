@@ -48,3 +48,28 @@ export async function requireAuth(
     };
     next();
 }
+
+/**
+ * Like requireAuth but never rejects: sets req.user when a valid,
+ * non-suspended session is present, otherwise continues anonymously.
+ * For public routes that show extra data to owners/staff.
+ */
+export async function optionalAuth(
+    req: Request,
+    _res: Response,
+    next: NextFunction
+) {
+    const token: string | undefined = req.cookies?.accessToken;
+    if (token) {
+        const payload = verifyAccessToken(token);
+        if (payload && !(await isUserSuspended(payload.sub))) {
+            req.user = {
+                id: payload.sub,
+                emailAddress: payload.emailAddress,
+                fullName: payload.fullName,
+                role: payload.role
+            };
+        }
+    }
+    next();
+}
