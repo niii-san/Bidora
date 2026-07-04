@@ -11,7 +11,9 @@ import {
     RefreshTokenPayload
 } from "./generate-tokens";
 import { sanitizeUser, PublicUser, avatarUrlFor } from "./sanitize-user";
+import { slugify } from "./slugify";
 export {
+    slugify,
     HttpSuccess,
     HttpError,
     notFoundHandler,

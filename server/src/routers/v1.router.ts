@@ -6,15 +6,30 @@ import {
     sellerVerificationRouter,
     sellerVerificationAdminRouter
 } from "../modules/seller-verification";
+import {
+    categoriesRouter,
+    categoriesAdminRouter
+} from "../modules/categories";
+import { settingsRouter, settingsAdminRouter } from "../modules/settings";
+import {
+    bidIncrementsRouter,
+    bidIncrementsAdminRouter
+} from "../modules/bid-increments";
 
 export const v1Router = Router();
 
 v1Router.use("/auth", authRouter);
 v1Router.use("/users", usersRouter);
 v1Router.use("/seller-verification", sellerVerificationRouter);
+v1Router.use("/categories", categoriesRouter);
+v1Router.use("/settings", settingsRouter);
+v1Router.use("/bid-increments", bidIncrementsRouter);
 
 // admin/moderator area — specific routers must be mounted before the
 // admin-only /admin router or its requireRole("admin") gate would run
 // first and block moderators
 v1Router.use("/admin/seller-verifications", sellerVerificationAdminRouter);
+v1Router.use("/admin/categories", categoriesAdminRouter);
+v1Router.use("/admin/settings", settingsAdminRouter);
+v1Router.use("/admin/bid-increments", bidIncrementsAdminRouter);
 v1Router.use("/admin", adminRouter);

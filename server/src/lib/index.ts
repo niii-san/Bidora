@@ -4,6 +4,7 @@ export {
     isUserSuspended
 } from "./suspension";
 export { bootstrapAdminUser } from "./bootstrap-admin";
+export { bootstrapDefaults } from "./bootstrap-defaults";
 export {
     STORAGE_ROOT,
     PUBLIC_IMAGES_DIR,

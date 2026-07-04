@@ -1,6 +1,7 @@
 import app from "../app";
 import { initializePostgresDatabase } from "../db";
 import { bootstrapAdminUser } from "../lib/bootstrap-admin";
+import { bootstrapDefaults } from "../lib/bootstrap-defaults";
 import { ensureStorageDirs } from "../lib/storage";
 import { ENV } from "./env";
 import { connectRedisClient } from "./redis-client";
@@ -11,6 +12,7 @@ export const startServer = async () => {
         await initializePostgresDatabase();
         await connectRedisClient();
         await bootstrapAdminUser();
+        await bootstrapDefaults();
 
         app.listen(ENV.PORT, async () => {
             console.log(
