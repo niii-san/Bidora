@@ -3,6 +3,11 @@ import { UserRole, UserStatus } from "../types";
 
 type UserRow = typeof pgSchema.usersTable.$inferSelect;
 
+export function avatarUrlFor(avatarPath: string | null): string | null {
+    return avatarPath ? `/static/images/avatars/${avatarPath}` : null;
+}
+
+// The authenticated user's own view of their account
 export type PublicUser = {
     id: string;
     fullName: string;
@@ -11,6 +16,9 @@ export type PublicUser = {
     isEmailAddressVerified: boolean;
     role: UserRole;
     status: UserStatus;
+    avatarUrl: string | null;
+    bio: string | null;
+    location: string | null;
     createdAt: Date;
 };
 
@@ -24,6 +32,9 @@ export function sanitizeUser(user: UserRow): PublicUser {
         isEmailAddressVerified: user.isEmailAddressVerified ?? false,
         role: user.role,
         status: user.status,
+        avatarUrl: avatarUrlFor(user.avatarPath),
+        bio: user.bio,
+        location: user.location,
         createdAt: user.createdAt
     };
 }

@@ -10,7 +10,7 @@ import {
     AccessTokenPayload,
     RefreshTokenPayload
 } from "./generate-tokens";
-import { sanitizeUser, PublicUser } from "./sanitize-user";
+import { sanitizeUser, PublicUser, avatarUrlFor } from "./sanitize-user";
 export {
     HttpSuccess,
     HttpError,
@@ -24,5 +24,6 @@ export {
     AccessTokenPayload,
     RefreshTokenPayload,
     sanitizeUser,
-    PublicUser
+    PublicUser,
+    avatarUrlFor
 };

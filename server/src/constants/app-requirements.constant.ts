@@ -55,6 +55,25 @@ const AppRequirements = {
             }
         }
     },
+    profile: {
+        bio: {
+            length: {
+                max: {
+                    value: 500,
+                    errorMessage: "Bio too long, must be 500 characters or less"
+                }
+            }
+        },
+        location: {
+            length: {
+                max: {
+                    value: 120,
+                    errorMessage:
+                        "Location too long, must be 120 characters or less"
+                }
+            }
+        }
+    },
     media: {
         image: {
             allowedMimeTypes: {

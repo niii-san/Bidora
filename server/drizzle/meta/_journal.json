@@ -36,6 +36,13 @@
       "when": 1783186972715,
       "tag": "0004_noisy_puck",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1783196468175,
+      "tag": "0005_closed_maximus",
+      "breakpoints": true
     }
   ]
 }

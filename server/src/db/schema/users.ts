@@ -15,6 +15,17 @@ export const usersTable = pgTable("users", (t) => ({
     password: t.varchar().notNull(),
     role: userRoleEnum("role").default("user").notNull(),
     status: userStatusEnum("status").default("active").notNull(),
+    avatarPath: t.varchar("avatar_path"),
+    bio: t.varchar("bio", { length: 500 }),
+    location: t.varchar("location", { length: 120 }),
+    // rating kept as sum+count so future reviews can update it atomically;
+    // average is derived
+    ratingSum: t.integer("rating_sum").default(0).notNull(),
+    ratingCount: t.integer("rating_count").default(0).notNull(),
+    completedTransactionCount: t
+        .integer("completed_transaction_count")
+        .default(0)
+        .notNull(),
     suspendedAt: t.timestamp("suspended_at"),
     suspensionReason: t.varchar("suspension_reason", { length: 500 }),
     createdAt: t.timestamp("created_at").defaultNow().notNull(),
