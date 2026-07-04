@@ -26,21 +26,43 @@ export function SignupForm() {
                 </Alert>
             )}
 
-            <div className="grid gap-2">
-                <Label htmlFor="fullName">Full name</Label>
-                <Input
-                    id="fullName"
-                    name="fullName"
-                    autoComplete="name"
-                    placeholder="Ada Lovelace"
-                    defaultValue={state.values.fullName}
-                    aria-invalid={!!state.fieldErrors.fullName}
-                    aria-describedby="fullName-error"
-                />
-                <FieldError
-                    id="fullName-error"
-                    message={state.fieldErrors.fullName}
-                />
+            <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid content-start gap-2">
+                    <Label htmlFor="fullName">Full name</Label>
+                    <Input
+                        id="fullName"
+                        name="fullName"
+                        autoComplete="name"
+                        placeholder="Ada Lovelace"
+                        className="h-11"
+                        defaultValue={state.values.fullName}
+                        aria-invalid={!!state.fieldErrors.fullName}
+                        aria-describedby="fullName-error"
+                    />
+                    <FieldError
+                        id="fullName-error"
+                        message={state.fieldErrors.fullName}
+                    />
+                </div>
+
+                <div className="grid content-start gap-2">
+                    <Label htmlFor="phoneNumber">Phone number</Label>
+                    <Input
+                        id="phoneNumber"
+                        name="phoneNumber"
+                        type="tel"
+                        autoComplete="tel"
+                        placeholder="+977 98XXXXXXXX"
+                        className="h-11"
+                        defaultValue={state.values.phoneNumber}
+                        aria-invalid={!!state.fieldErrors.phoneNumber}
+                        aria-describedby="phoneNumber-error"
+                    />
+                    <FieldError
+                        id="phoneNumber-error"
+                        message={state.fieldErrors.phoneNumber}
+                    />
+                </div>
             </div>
 
             <div className="grid gap-2">
@@ -51,6 +73,7 @@ export function SignupForm() {
                     type="email"
                     autoComplete="email"
                     placeholder="you@example.com"
+                    className="h-11"
                     defaultValue={state.values.emailAddress}
                     aria-invalid={!!state.fieldErrors.emailAddress}
                     aria-describedby="emailAddress-error"
@@ -61,57 +84,53 @@ export function SignupForm() {
                 />
             </div>
 
-            <div className="grid gap-2">
-                <Label htmlFor="phoneNumber">Phone number</Label>
-                <Input
-                    id="phoneNumber"
-                    name="phoneNumber"
-                    type="tel"
-                    autoComplete="tel"
-                    placeholder="+977 98XXXXXXXX"
-                    defaultValue={state.values.phoneNumber}
-                    aria-invalid={!!state.fieldErrors.phoneNumber}
-                    aria-describedby="phoneNumber-error"
-                />
-                <FieldError
-                    id="phoneNumber-error"
-                    message={state.fieldErrors.phoneNumber}
-                />
+            <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid content-start gap-2">
+                    <Label htmlFor="password">Password</Label>
+                    <PasswordInput
+                        id="password"
+                        name="password"
+                        autoComplete="new-password"
+                        placeholder="8–24 characters"
+                        className="h-11"
+                        aria-invalid={!!state.fieldErrors.password}
+                        aria-describedby="password-error"
+                    />
+                    <FieldError
+                        id="password-error"
+                        message={state.fieldErrors.password}
+                    />
+                </div>
+
+                <div className="grid content-start gap-2">
+                    <Label htmlFor="confirmPassword">Confirm password</Label>
+                    <PasswordInput
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        autoComplete="new-password"
+                        placeholder="Repeat password"
+                        className="h-11"
+                        aria-invalid={!!state.fieldErrors.confirmPassword}
+                        aria-describedby="confirmPassword-error"
+                    />
+                    <FieldError
+                        id="confirmPassword-error"
+                        message={state.fieldErrors.confirmPassword}
+                    />
+                </div>
             </div>
 
-            <div className="grid gap-2">
-                <Label htmlFor="password">Password</Label>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    autoComplete="new-password"
-                    placeholder="8–24 characters"
-                    aria-invalid={!!state.fieldErrors.password}
-                    aria-describedby="password-error"
-                />
-                <FieldError
-                    id="password-error"
-                    message={state.fieldErrors.password}
-                />
-            </div>
+            <p className="text-xs leading-5 text-muted-foreground">
+                By creating an account you agree to bid in good faith — every
+                bid on Bidora is a commitment to buy.
+            </p>
 
-            <div className="grid gap-2">
-                <Label htmlFor="confirmPassword">Confirm password</Label>
-                <PasswordInput
-                    id="confirmPassword"
-                    name="confirmPassword"
-                    autoComplete="new-password"
-                    placeholder="Repeat your password"
-                    aria-invalid={!!state.fieldErrors.confirmPassword}
-                    aria-describedby="confirmPassword-error"
-                />
-                <FieldError
-                    id="confirmPassword-error"
-                    message={state.fieldErrors.confirmPassword}
-                />
-            </div>
-
-            <Button type="submit" disabled={isPending} className="w-full">
+            <Button
+                type="submit"
+                size="lg"
+                disabled={isPending}
+                className="h-11 w-full text-base"
+            >
                 {isPending && (
                     <Loader2 className="size-4 animate-spin" aria-hidden />
                 )}

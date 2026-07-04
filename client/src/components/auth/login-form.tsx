@@ -34,6 +34,7 @@ export function LoginForm() {
                     type="email"
                     autoComplete="email"
                     placeholder="you@example.com"
+                    className="h-11"
                     defaultValue={state.values.emailAddress}
                     aria-invalid={!!state.fieldErrors.emailAddress}
                     aria-describedby="emailAddress-error"
@@ -51,6 +52,7 @@ export function LoginForm() {
                     name="password"
                     autoComplete="current-password"
                     placeholder="••••••••"
+                    className="h-11"
                     aria-invalid={!!state.fieldErrors.password}
                     aria-describedby="password-error"
                 />
@@ -60,7 +62,12 @@ export function LoginForm() {
                 />
             </div>
 
-            <Button type="submit" disabled={isPending} className="w-full">
+            <Button
+                type="submit"
+                size="lg"
+                disabled={isPending}
+                className="mt-1 h-11 w-full text-base"
+            >
                 {isPending && (
                     <Loader2 className="size-4 animate-spin" aria-hidden />
                 )}
