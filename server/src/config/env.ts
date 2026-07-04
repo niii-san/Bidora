@@ -17,7 +17,10 @@ export const ENV = {
     ),
 
     // Account with this email is promoted to admin (at startup or signup)
-    ADMIN_EMAIL: envRequired("ADMIN_EMAIL")
+    ADMIN_EMAIL: envRequired("ADMIN_EMAIL"),
+
+    // Root directory for uploaded files, resolved against the server cwd
+    STORAGE_DIR: envRequired("STORAGE_DIR")
 };
 
 function envRequired(name: string): string {

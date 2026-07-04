@@ -1,11 +1,13 @@
 import app from "../app";
 import { initializePostgresDatabase } from "../db";
 import { bootstrapAdminUser } from "../lib/bootstrap-admin";
+import { ensureStorageDirs } from "../lib/storage";
 import { ENV } from "./env";
 import { connectRedisClient } from "./redis-client";
 
 export const startServer = async () => {
     try {
+        ensureStorageDirs();
         await initializePostgresDatabase();
         await connectRedisClient();
         await bootstrapAdminUser();

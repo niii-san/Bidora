@@ -23,6 +23,20 @@ export const ErrorCodes = {
             statusCode: 400
         }
     },
+    upload: {
+        invalidFile: {
+            code: "#upload.invalidFile",
+            statusCode: 400
+        },
+        tooLarge: {
+            code: "#upload.tooLarge",
+            statusCode: 413
+        },
+        tooManyFiles: {
+            code: "#upload.tooManyFiles",
+            statusCode: 400
+        }
+    },
     resource: {
         notFound: {
             code: "#resource.notFound",

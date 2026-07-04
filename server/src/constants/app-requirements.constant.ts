@@ -54,6 +54,46 @@ const AppRequirements = {
                     "Account temporarily locked due to too many failed login attempts. Try again in 15 minutes."
             }
         }
+    },
+    media: {
+        image: {
+            allowedMimeTypes: {
+                value: ["image/jpeg", "image/png", "image/webp"],
+                errorMessage: "Only JPEG, PNG or WebP images are allowed"
+            }
+        },
+        avatar: {
+            maxSizeMb: {
+                value: 5,
+                errorMessage: "Avatar image must be 5 MB or smaller"
+            },
+            maxDimension: { value: 512 }
+        },
+        listingImage: {
+            maxSizeMb: {
+                value: 10,
+                errorMessage: "Listing images must be 10 MB or smaller"
+            },
+            maxDimension: { value: 1600 },
+            thumbnailDimension: { value: 400 },
+            count: {
+                min: {
+                    value: 1,
+                    errorMessage: "A listing needs at least 1 image"
+                },
+                max: {
+                    value: 8,
+                    errorMessage: "A listing can have at most 8 images"
+                }
+            }
+        },
+        kycDocument: {
+            maxSizeMb: {
+                value: 10,
+                errorMessage: "Document image must be 10 MB or smaller"
+            },
+            maxDimension: { value: 2400 }
+        }
     }
 };
 
