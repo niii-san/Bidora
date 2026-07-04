@@ -8,7 +8,13 @@ import {
 
 const API_URL = process.env.SERVER_API_URL ?? "http://localhost:8080/api/v1";
 
-const PROTECTED_PREFIXES = ["/dashboard"];
+const PROTECTED_PREFIXES = [
+    "/dashboard",
+    "/settings",
+    "/sell",
+    "/my-listings",
+    "/admin"
+];
 const AUTH_PAGES = ["/login", "/signup"];
 
 export async function proxy(request: NextRequest) {
@@ -105,5 +111,17 @@ function withFreshCookies(
 }
 
 export const config = {
-    matcher: ["/dashboard/:path*", "/login", "/signup"]
+    matcher: [
+        "/dashboard/:path*",
+        "/settings/:path*",
+        "/sell/:path*",
+        "/my-listings/:path*",
+        "/admin/:path*",
+        "/login",
+        "/signup",
+        // silent-refresh coverage for public pages that render user state
+        "/",
+        "/listings/:path*",
+        "/users/:path*"
+    ]
 };

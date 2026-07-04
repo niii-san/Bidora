@@ -1,10 +1,21 @@
 "use client";
 
 import { useTransition } from "react";
-import { Loader2, LogOut } from "lucide-react";
+import Link from "next/link";
+import {
+    Gavel,
+    LayoutDashboard,
+    Loader2,
+    LogOut,
+    Settings,
+    ShieldCheck,
+    Tag,
+    UserRound
+} from "lucide-react";
 import { logoutAction } from "@/lib/actions/auth";
-import { User } from "@/lib/auth";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { User } from "@/lib/types";
+import { mediaUrl } from "@/lib/media";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -26,6 +37,8 @@ function initials(fullName: string) {
 
 export function UserMenu({ user }: { user: User }) {
     const [isPending, startTransition] = useTransition();
+    const avatarSrc = mediaUrl(user.avatarUrl);
+    const isStaff = user.role === "admin" || user.role === "moderator";
 
     return (
         <DropdownMenu>
@@ -36,6 +49,9 @@ export function UserMenu({ user }: { user: User }) {
                     aria-label="Open account menu"
                 >
                     <Avatar className="size-8">
+                        {avatarSrc && (
+                            <AvatarImage src={avatarSrc} alt="" />
+                        )}
                         <AvatarFallback className="bg-accent text-accent-foreground text-xs font-semibold">
                             {initials(user.fullName)}
                         </AvatarFallback>
@@ -56,6 +72,48 @@ export function UserMenu({ user }: { user: User }) {
                         </span>
                     </div>
                 </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                    <Link href="/dashboard">
+                        <LayoutDashboard className="size-4" aria-hidden />
+                        Dashboard
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href="/my-listings">
+                        <Tag className="size-4" aria-hidden />
+                        My listings
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href="/sell">
+                        <Gavel className="size-4" aria-hidden />
+                        Sell an item
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href={`/users/${user.id}`}>
+                        <UserRound className="size-4" aria-hidden />
+                        My profile
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href="/settings">
+                        <Settings className="size-4" aria-hidden />
+                        Settings
+                    </Link>
+                </DropdownMenuItem>
+                {isStaff && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild>
+                            <Link href="/admin">
+                                <ShieldCheck className="size-4" aria-hidden />
+                                Staff area
+                            </Link>
+                        </DropdownMenuItem>
+                    </>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                     variant="destructive"

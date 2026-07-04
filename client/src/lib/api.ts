@@ -10,11 +10,21 @@ export interface ApiErrorDetail {
     message: string;
 }
 
+export interface ApiPagination {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrev: boolean;
+}
+
 export interface ApiResponse<T> {
     ok: boolean;
     status: number;
     message: string;
     data: T | null;
+    pagination?: ApiPagination;
     errorCode?: string;
     errors: ApiErrorDetail[];
     /** Raw Set-Cookie headers from the API, to mirror via applyAuthCookies */
@@ -35,15 +45,24 @@ export async function apiFetch<T = unknown>(
         .map((c) => `${c.name}=${c.value}`)
         .join("; ");
 
+    // FormData bodies (file uploads) go through as multipart — fetch sets
+    // the boundary header itself
+    const isFormData = init?.body instanceof FormData;
+
     let res: Response;
     try {
         res = await fetch(`${API_URL}${path}`, {
             method: init?.method ?? "GET",
             headers: {
-                "Content-Type": "application/json",
+                ...(isFormData ? {} : { "Content-Type": "application/json" }),
                 ...(cookieHeader ? { cookie: cookieHeader } : {})
             },
-            body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+            body:
+                init?.body === undefined
+                    ? undefined
+                    : isFormData
+                      ? (init.body as FormData)
+                      : JSON.stringify(init.body),
             cache: "no-store"
         });
     } catch {
@@ -61,6 +80,7 @@ export async function apiFetch<T = unknown>(
         success?: boolean;
         message?: string;
         data?: T;
+        pagination?: ApiPagination;
         errorCode?: string;
         errors?: ApiErrorDetail[];
     } | null = null;
@@ -75,6 +95,7 @@ export async function apiFetch<T = unknown>(
         status: res.status,
         message: json?.message ?? "Unexpected server response",
         data: json?.data ?? null,
+        pagination: json?.pagination,
         errorCode: json?.errorCode,
         errors: json?.errors ?? [],
         setCookies: res.headers.getSetCookie()

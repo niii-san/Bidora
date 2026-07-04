@@ -1,0 +1,214 @@
+// API entity shapes (dates arrive as ISO strings over JSON)
+
+export type UserRole = "user" | "moderator" | "admin";
+export type UserStatus = "active" | "suspended";
+
+/** The logged-in user's own account (from /auth/me). */
+export interface User {
+  id: string;
+  fullName: string;
+  emailAddress: string;
+  phoneNumber: string;
+  isEmailAddressVerified: boolean;
+  role: UserRole;
+  status: UserStatus;
+  avatarUrl: string | null;
+  bio: string | null;
+  location: string | null;
+  sellerVerified: boolean;
+  createdAt: string;
+}
+
+/** What anyone can see about a user (from /users/:id). */
+export interface PublicProfile {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  location: string | null;
+  ratingAverage: number | null;
+  ratingCount: number;
+  completedTransactionCount: number;
+  sellerVerified: boolean;
+  memberSince: string;
+}
+
+/** Admin view of a user (from /admin/users). */
+export interface AdminUser extends Omit<User, "sellerVerified"> {
+  suspendedAt: string | null;
+  suspensionReason: string | null;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
+// ---- categories / settings / bid tiers ----
+
+export interface CategoryNode {
+  id: string;
+  name: string;
+  slug: string;
+  sortOrder: number;
+  children: CategoryNode[];
+}
+
+export interface CategoryFlat {
+  id: string;
+  name: string;
+  slug: string;
+  parentId: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlatformSettings {
+  preModerationEnabled: boolean;
+}
+
+export interface BidTier {
+  upToAmount: number | null;
+  increment: number;
+}
+
+// ---- seller verification ----
+
+export type KycDocumentType =
+  | "citizenship"
+  | "passport"
+  | "driver_license"
+  | "national_id";
+export type VerificationStatus = "pending" | "approved" | "rejected";
+
+export interface Verification {
+  id: string;
+  documentType: KycDocumentType;
+  status: VerificationStatus;
+  rejectionReason: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export interface VerificationReviewItem extends Verification {
+  user: {
+    id: string;
+    fullName: string;
+    emailAddress: string;
+    avatarUrl: string | null;
+  };
+}
+
+export const KYC_DOCUMENT_LABELS: Record<KycDocumentType, string> = {
+  citizenship: "Citizenship card",
+  passport: "Passport",
+  driver_license: "Driver's license",
+  national_id: "National ID",
+};
+
+// ---- listings ----
+
+export type ListingCondition =
+  | "new"
+  | "like_new"
+  | "used_good"
+  | "used_fair"
+  | "for_parts";
+export type ListingStatus =
+  | "draft"
+  | "pending_review"
+  | "rejected"
+  | "scheduled"
+  | "active"
+  | "ended"
+  | "sold"
+  | "cancelled";
+export type ShippingMethod = "pickup" | "courier" | "pickup_or_courier";
+export type ShippingPayer = "buyer" | "seller";
+export type ListingSort = "newest" | "ending_soon" | "price_asc" | "price_desc";
+
+export interface ListingImage {
+  id: string;
+  url: string;
+  thumbnailUrl: string;
+  sortOrder: number;
+}
+
+export interface SellerCard {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  location: string | null;
+  sellerVerified: boolean;
+  ratingAverage: number | null;
+  ratingCount: number;
+  completedTransactionCount: number;
+}
+
+export interface Listing {
+  id: string;
+  title: string;
+  description: string | null;
+  category: { id: string; name: string; slug: string } | null;
+  condition: ListingCondition | null;
+  startingPrice: number | null;
+  currentPrice: number | null;
+  buyNowPrice: number | null;
+  hasReserve: boolean;
+  reserveMet: boolean | null;
+  bidCount: number;
+  status: ListingStatus;
+  scheduledStartAt: string | null;
+  startedAt: string | null;
+  endsAt: string | null;
+  antiSnipeWindowSecs: number | null;
+  antiSnipeExtensionSecs: number | null;
+  location: string | null;
+  shippingMethod: ShippingMethod | null;
+  shippingPayer: ShippingPayer | null;
+  shippingCost: number | null;
+  images: ListingImage[];
+  seller: SellerCard;
+  createdAt: string;
+  // owner/staff-only fields
+  reservePrice?: number | null;
+  durationHours?: number | null;
+  rejectionReason?: string | null;
+}
+
+export const CONDITION_LABELS: Record<ListingCondition, string> = {
+  new: "New",
+  like_new: "Like new",
+  used_good: "Used – good",
+  used_fair: "Used – fair",
+  for_parts: "For parts",
+};
+
+export const LISTING_STATUS_LABELS: Record<ListingStatus, string> = {
+  draft: "Draft",
+  pending_review: "In review",
+  rejected: "Rejected",
+  scheduled: "Scheduled",
+  active: "Live",
+  ended: "Ended",
+  sold: "Sold",
+  cancelled: "Cancelled",
+};
+
+export const SHIPPING_METHOD_LABELS: Record<ShippingMethod, string> = {
+  pickup: "Pickup only",
+  courier: "Courier only",
+  pickup_or_courier: "Pickup or courier",
+};
+
+/** Formats integer NPR as "Rs 1,240". */
+export function formatPrice(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined) return "—";
+  return `Rs ${amount.toLocaleString("en-IN")}`;
+}

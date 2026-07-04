@@ -1,13 +1,8 @@
 import "server-only";
 import { apiFetch } from "./api";
+import type { User } from "./types";
 
-export interface User {
-    id: string;
-    fullName: string;
-    emailAddress: string;
-    phoneNumber: string;
-    isEmailAddressVerified: boolean;
-}
+export type { User };
 
 /** Current user from the API session cookies, or null when not logged in. */
 export async function getCurrentUser(): Promise<User | null> {
