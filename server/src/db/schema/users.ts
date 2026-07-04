@@ -16,6 +16,8 @@ export const usersTable = pgTable("users", (t) => ({
     role: userRoleEnum("role").default("user").notNull(),
     status: userStatusEnum("status").default("active").notNull(),
     avatarPath: t.varchar("avatar_path"),
+    // set when a KYC submission is approved — the "verified seller" badge
+    sellerVerifiedAt: t.timestamp("seller_verified_at"),
     bio: t.varchar("bio", { length: 500 }),
     location: t.varchar("location", { length: 120 }),
     // rating kept as sum+count so future reviews can update it atomically;

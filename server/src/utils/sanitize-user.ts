@@ -19,6 +19,7 @@ export type PublicUser = {
     avatarUrl: string | null;
     bio: string | null;
     location: string | null;
+    sellerVerified: boolean;
     createdAt: Date;
 };
 
@@ -35,6 +36,7 @@ export function sanitizeUser(user: UserRow): PublicUser {
         avatarUrl: avatarUrlFor(user.avatarPath),
         bio: user.bio,
         location: user.location,
+        sellerVerified: user.sellerVerifiedAt !== null,
         createdAt: user.createdAt
     };
 }

@@ -17,5 +17,6 @@ export interface PublicProfile {
     ratingAverage: number | null;
     ratingCount: number;
     completedTransactionCount: number;
+    sellerVerified: boolean;
     memberSince: Date;
 }

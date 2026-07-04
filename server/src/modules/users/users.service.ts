@@ -25,6 +25,7 @@ function toPublicProfile(user: UserRow): PublicProfile {
                 : null,
         ratingCount: user.ratingCount,
         completedTransactionCount: user.completedTransactionCount,
+        sellerVerified: user.sellerVerifiedAt !== null,
         memberSince: user.createdAt
     };
 }

@@ -43,6 +43,13 @@
       "when": 1783196468175,
       "tag": "0005_closed_maximus",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1783196934509,
+      "tag": "0006_previous_thena",
+      "breakpoints": true
     }
   ]
 }
