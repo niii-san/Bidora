@@ -67,13 +67,13 @@ export default function Home() {
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button size="lg" asChild>
-                <Link href="/signup">
-                  Start bidding
+                <Link href="/listings">
+                  Browse live auctions
                   <ArrowRight aria-hidden />
                 </Link>
               </Button>
               <Button size="lg" variant="outline" asChild>
-                <Link href="/signup">Sell your first item</Link>
+                <Link href="/sell">Sell your first item</Link>
               </Button>
             </div>
           </div>
