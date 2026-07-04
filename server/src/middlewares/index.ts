@@ -1,4 +1,10 @@
 import { errorHandlerMiddleware } from "./error.middleware";
 import { requestContextMiddleware } from "./request-context.middleware";
 import { requireAuth } from "./auth.middleware";
-export { requestContextMiddleware, errorHandlerMiddleware, requireAuth };
+import { requireRole } from "./role.middleware";
+export {
+    requestContextMiddleware,
+    errorHandlerMiddleware,
+    requireAuth,
+    requireRole
+};

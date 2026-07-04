@@ -11,6 +11,10 @@ export const ErrorCodes = {
         accountLocked: {
             code: "#auth.accountLocked",
             statusCode: 429
+        },
+        accountSuspended: {
+            code: "#auth.accountSuspended",
+            statusCode: 403
         }
     },
     input: {

@@ -1,3 +1,5 @@
+import { UserRole } from "../../types";
+
 interface CreateUserType {
     id: string;
     fullName: string;
@@ -5,6 +7,7 @@ interface CreateUserType {
     emailAddress: string;
     isEmailAddressVerified: boolean;
     password: string;
+    role: UserRole;
 }
 
 export { CreateUserType };

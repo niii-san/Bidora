@@ -14,7 +14,10 @@ export const ENV = {
     AUTH_REFRESH_TOKEN_EXPIRY: envRequired("AUTH_REFRESH_TOKEN_EXPIRY"),
     AUTH_ALLOWED_LOGIN_ATTEMPTS: parseInt(
         envRequired("AUTH_ALLOWED_LOGIN_ATTEMPTS")
-    )
+    ),
+
+    // Account with this email is promoted to admin (at startup or signup)
+    ADMIN_EMAIL: envRequired("ADMIN_EMAIL")
 };
 
 function envRequired(name: string): string {

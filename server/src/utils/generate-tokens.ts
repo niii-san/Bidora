@@ -1,10 +1,12 @@
 import jwt, { SignOptions } from "jsonwebtoken";
 import { ENV } from "../config";
+import { UserRole } from "../types";
 
 export interface AccessTokenPayload {
     sub: string;
     emailAddress: string;
     fullName: string;
+    role: UserRole;
 }
 
 export interface RefreshTokenPayload {

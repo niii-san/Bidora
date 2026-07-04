@@ -44,6 +44,15 @@ function invalidCredentialsError() {
     );
 }
 
+function accountSuspendedError() {
+    return new HttpError(
+        403,
+        ErrorCodes.auth.accountSuspended.code,
+        "Your account has been suspended",
+        []
+    );
+}
+
 export class AuthService {
     constructor(
         private readonly repository: AuthRepository,
@@ -72,13 +81,18 @@ export class AuthService {
 
         const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_COST);
 
+        // The env-designated admin account is promoted the moment it signs up
+        const isBootstrapAdmin =
+            emailAddress === ENV.ADMIN_EMAIL.trim().toLowerCase();
+
         const user = await this.repository.createUser({
             id: v4(),
             fullName: dto.fullName,
             phoneNumber: dto.phoneNumber,
             emailAddress,
             isEmailAddressVerified: false,
-            password: hashedPassword
+            password: hashedPassword,
+            role: isBootstrapAdmin ? "admin" : "user"
         });
 
         const tokens = await this.issueTokens(user);
@@ -121,6 +135,12 @@ export class AuthService {
         if (!isPasswordValid) {
             await this.repository.recordFailedLoginAttempt(user.id);
             throw invalidCredentialsError();
+        }
+
+        // Only revealed after a valid password so account status can't be
+        // probed without credentials
+        if (user.status === "suspended") {
+            throw accountSuspendedError();
         }
 
         if (user.loginAttempts > 0) {
@@ -171,6 +191,10 @@ export class AuthService {
             );
         }
 
+        if (user.status === "suspended") {
+            throw accountSuspendedError();
+        }
+
         const tokens = await this.issueTokens(user);
         return { user: sanitizeUser(user), tokens };
     }
@@ -204,7 +228,8 @@ export class AuthService {
         const accessToken = generateAccessToken({
             sub: user.id,
             emailAddress: user.emailAddress,
-            fullName: user.fullName
+            fullName: user.fullName,
+            role: user.role
         });
         const refreshToken = generateRefreshToken(user.id, jti);
 
