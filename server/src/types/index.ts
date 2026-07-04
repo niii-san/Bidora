@@ -1,2 +1,3 @@
 import { Meta, ErrorDetail, Pagination } from "./http.type";
-export { Meta, ErrorDetail, Pagination };
+import { AuthUser } from "./auth.type";
+export { Meta, ErrorDetail, Pagination, AuthUser };

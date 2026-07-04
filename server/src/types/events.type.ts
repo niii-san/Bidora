@@ -1,4 +1,4 @@
 export interface AppEventMap {
-    "user:registered": {};
-    "user:logged-in": {};
+    "user:registered": Record<string, never>;
+    "user:logged-in": Record<string, never>;
 }

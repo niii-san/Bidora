@@ -1,12 +1,11 @@
 import { Response, Request, NextFunction } from "express";
 import { HttpError } from "../utils";
 import { ENV } from "../config";
-import { ErrorCodes } from "../constants";
 
 const isDev = ENV.NODE_ENV === "development";
 
 export function errorHandlerMiddleware(
-    err: any,
+    err: Error,
     req: Request,
     res: Response,
     _next: NextFunction

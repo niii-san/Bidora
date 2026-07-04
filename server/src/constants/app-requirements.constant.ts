@@ -14,6 +14,25 @@ const AppRequirements = {
                 }
             }
         },
+        emailAddress: {
+            pattern: {
+                value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                errorMessage: "Enter a valid email address"
+            },
+            length: {
+                max: {
+                    value: 254,
+                    errorMessage:
+                        "Email address too long, must be 254 characters or less"
+                }
+            }
+        },
+        phoneNumber: {
+            pattern: {
+                value: /^\+?[\d\s\-()]{7,20}$/,
+                errorMessage: "Enter a valid phone number"
+            }
+        },
         password: {
             length: {
                 max: {
@@ -26,6 +45,13 @@ const AppRequirements = {
                     errorMessage:
                         "Password too short, must be 8 characters or longer"
                 }
+            }
+        },
+        lockout: {
+            durationMs: {
+                value: 15 * 60 * 1000,
+                errorMessage:
+                    "Account temporarily locked due to too many failed login attempts. Try again in 15 minutes."
             }
         }
     }

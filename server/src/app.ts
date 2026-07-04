@@ -5,6 +5,7 @@ import {
 } from "./middlewares";
 import { notFoundHandler, HttpSuccess } from "./utils";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import { corsOptions } from "./config";
 
 const app = express();
@@ -12,6 +13,7 @@ const app = express();
 app.use(requestContextMiddleware);
 app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 app.use(cors(corsOptions));
 

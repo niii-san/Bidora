@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { CreateUserType } from "./auth.types";
 import { DrizzleDB, PgSchemaType } from "../../db";
 
@@ -24,6 +24,7 @@ export class AuthRepository {
             .limit(1);
         return user ?? null;
     }
+
     async getUserById(id: string) {
         const [user] = await this.db
             .select()
@@ -33,19 +34,12 @@ export class AuthRepository {
         return user ?? null;
     }
 
-    async increaseUserLoginAttempts(id: string) {
-        const [user] = await this.db
-            .select()
-            .from(this.schema.usersTable)
-            .where(eq(this.schema.usersTable.id, id))
-            .limit(1);
-
-        const updatedLoginAttempts = user.loginAttempts + 1;
-
+    async recordFailedLoginAttempt(id: string) {
         const [updatedUser] = await this.db
             .update(this.schema.usersTable)
             .set({
-                loginAttempts: updatedLoginAttempts
+                loginAttempts: sql`${this.schema.usersTable.loginAttempts} + 1`,
+                lastLoginAttemptAt: new Date()
             })
             .where(eq(this.schema.usersTable.id, id))
             .returning();
@@ -57,23 +51,12 @@ export class AuthRepository {
         const [updatedUser] = await this.db
             .update(this.schema.usersTable)
             .set({
-                loginAttempts: 0
+                loginAttempts: 0,
+                lastLoginAttemptAt: null
             })
             .where(eq(this.schema.usersTable.id, id))
             .returning();
 
         return updatedUser.loginAttempts;
-    }
-
-    async updateUserLastLoginAttemptAt(id: string, timestamp: Date | null) {
-        const [updateUser] = await this.db
-            .update(this.schema.usersTable)
-            .set({
-                lastLoginAttemptAt: timestamp
-            })
-            .where(eq(this.schema.usersTable.id, id))
-            .returning();
-
-        return updateUser.lastLoginAttemptAt;
     }
 }

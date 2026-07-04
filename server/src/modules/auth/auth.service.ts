@@ -1,59 +1,60 @@
 import { AuthRepository } from "./auth.repository";
+import { AuthTokenStore } from "./auth.token-store";
 import { v4 } from "uuid";
 import { LoginDto, SignupDto } from "./auth.dto";
 import {
     generateAccessToken,
     generateRefreshToken,
-    HttpError
+    verifyRefreshToken,
+    getTokenRemainingSeconds,
+    sanitizeUser,
+    HttpError,
+    PublicUser
 } from "../../utils";
 import { AppRequirements, ErrorCodes } from "../../constants";
 import bcrypt from "bcrypt";
 import { ENV } from "../../config";
+import { pgSchema } from "../../db";
+
+type UserRow = typeof pgSchema.usersTable.$inferSelect;
+
+export interface AuthTokens {
+    accessToken: string;
+    refreshToken: string;
+}
+
+export interface AuthResult {
+    user: PublicUser;
+    tokens: AuthTokens;
+}
+
+const BCRYPT_COST = 12;
+
+// Computed once at startup. Logins for unknown emails compare against this
+// hash so they cost the same bcrypt work as a real comparison — response
+// timing cannot reveal whether an account exists.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(v4(), BCRYPT_COST);
+
+function invalidCredentialsError() {
+    return new HttpError(
+        401,
+        ErrorCodes.auth.unauthorized.code,
+        "Invalid email address or password",
+        []
+    );
+}
 
 export class AuthService {
-    constructor(private readonly repository: AuthRepository) {}
+    constructor(
+        private readonly repository: AuthRepository,
+        private readonly tokenStore: AuthTokenStore
+    ) {}
 
-    async singupUser(dto: SignupDto) {
-        if (
-            dto.password.length < AppRequirements.auth.password.length.min.value
-        ) {
-            throw new HttpError(
-                400,
-                ErrorCodes.input.invalid.code,
-                AppRequirements.auth.password.length.min.errorMessage,
-                [
-                    {
-                        field: "password",
-                        code: ErrorCodes.input.invalid.code,
-                        message:
-                            AppRequirements.auth.password.length.min
-                                .errorMessage
-                    }
-                ]
-            );
-        }
+    async signupUser(dto: SignupDto): Promise<AuthResult> {
+        const emailAddress = dto.emailAddress.trim().toLowerCase();
 
-        if (
-            dto.password.length > AppRequirements.auth.password.length.max.value
-        ) {
-            throw new HttpError(
-                400,
-                ErrorCodes.input.invalid.code,
-                AppRequirements.auth.password.length.max.errorMessage,
-                [
-                    {
-                        field: "password",
-                        code: ErrorCodes.input.invalid.code,
-                        message:
-                            AppRequirements.auth.password.length.max
-                                .errorMessage
-                    }
-                ]
-            );
-        }
-        const emailAlreadyExists = await this.repository.getUserByEmailAddress(
-            dto.emailAddress
-        );
+        const emailAlreadyExists =
+            await this.repository.getUserByEmailAddress(emailAddress);
         if (emailAlreadyExists)
             throw new HttpError(
                 409,
@@ -69,123 +70,150 @@ export class AuthService {
                 ]
             );
 
-        const hashedPassword = await bcrypt.hash(dto.password, 5);
+        const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_COST);
 
-        const createUserPayload = {
+        const user = await this.repository.createUser({
             id: v4(),
             fullName: dto.fullName,
             phoneNumber: dto.phoneNumber,
-            emailAddress: dto.emailAddress.trim().toLowerCase(),
+            emailAddress,
             isEmailAddressVerified: false,
             password: hashedPassword
-        };
+        });
 
-        const user = await this.repository.createUser(createUserPayload);
-
-        return user;
+        const tokens = await this.issueTokens(user);
+        return { user: sanitizeUser(user), tokens };
     }
 
-    async loginUser(dto: LoginDto) {
-        const minimumLoginTimeInMs = 4000; // 4 seconds
-        const startTime = Date.now();
-
+    async loginUser(dto: LoginDto): Promise<AuthResult> {
         const emailAddress = dto.emailAddress.trim().toLowerCase();
-        const password = dto.password;
 
-        const user = await this.repository.getUserByEmailAddress(emailAddress);
+        const user =
+            await this.repository.getUserByEmailAddress(emailAddress);
 
         if (!user) {
-            const endTime = Date.now();
-            const elapsedTime = endTime - startTime;
-            const timeToWait = minimumLoginTimeInMs - elapsedTime;
-
-            if (elapsedTime < minimumLoginTimeInMs) {
-                await new Promise((resolve) => setTimeout(resolve, timeToWait));
-            }
-            throw new HttpError(
-                400,
-                ErrorCodes.resource.notFound.code,
-                "Invalid credentials,E",
-                []
-            );
+            // Equalize timing with the real-password path below
+            await bcrypt.compare(dto.password, DUMMY_PASSWORD_HASH);
+            throw invalidCredentialsError();
         }
+
         if (user.loginAttempts >= ENV.AUTH_ALLOWED_LOGIN_ATTEMPTS) {
-            throw new HttpError(
-                429,
-                ErrorCodes.auth.accountLocked.code,
-                "Account locked due to too many failed login attempts. Contact support to unlock your account.",
-                []
-            );
+            const lockedUntil =
+                (user.lastLoginAttemptAt?.getTime() ?? 0) +
+                AppRequirements.auth.lockout.durationMs.value;
+
+            if (Date.now() < lockedUntil) {
+                throw new HttpError(
+                    429,
+                    ErrorCodes.auth.accountLocked.code,
+                    AppRequirements.auth.lockout.durationMs.errorMessage,
+                    []
+                );
+            }
+            // Lockout window has passed — give the user a fresh set of attempts
+            await this.repository.resetUserLoginAttempts(user.id);
         }
 
-        const isPasswordValid = await bcrypt.compare(password, user.password);
+        const isPasswordValid = await bcrypt.compare(
+            dto.password,
+            user.password
+        );
         if (!isPasswordValid) {
-            // If the password is invalid, update the last login attempt timestamp and increase the login attempts count
-            await this.repository.updateUserLastLoginAttemptAt(
-                user.id,
-                new Date()
-            );
-            await this.repository.increaseUserLoginAttempts(user.id);
+            await this.repository.recordFailedLoginAttempt(user.id);
+            throw invalidCredentialsError();
+        }
 
-            const endTime = Date.now();
-            const elapsedTime = endTime - startTime;
-            const timeToWait = minimumLoginTimeInMs - elapsedTime;
+        if (user.loginAttempts > 0) {
+            await this.repository.resetUserLoginAttempts(user.id);
+        }
 
-            if (elapsedTime < minimumLoginTimeInMs) {
-                await new Promise((resolve) => setTimeout(resolve, timeToWait));
-            }
+        const tokens = await this.issueTokens(user);
+        return { user: sanitizeUser(user), tokens };
+    }
 
+    /**
+     * Rotates a refresh token: the presented token is consumed (single use)
+     * and a new pair is issued. Presenting an already-consumed token is
+     * treated as theft — every session for that user is revoked.
+     */
+    async refreshUserTokens(refreshToken: string): Promise<AuthResult> {
+        const payload = verifyRefreshToken(refreshToken);
+        if (!payload) {
             throw new HttpError(
-                400,
+                401,
                 ErrorCodes.auth.unauthorized.code,
-                "Invalid credentials,P",
+                "Session expired or invalid",
                 []
             );
         }
 
-        const accessToken = generateAccessToken(
-            user.id,
-            user.emailAddress,
-            user.fullName
+        const consumed = await this.tokenStore.consumeRefreshToken(
+            payload.jti,
+            payload.sub
         );
-        const refreshToken = generateRefreshToken(
-            user.id,
-            user.emailAddress,
-            user.fullName
-        );
-
-        // if login is successful, reset the login attempts count and nullify the last login attempt timestamp
-
-        await this.repository.resetUserLoginAttempts(user.id);
-        await this.repository.updateUserLastLoginAttemptAt(user.id, null);
-
-        const endTime = Date.now();
-        const elapsedTime = endTime - startTime;
-        const timeToWait = minimumLoginTimeInMs - elapsedTime;
-
-        if (elapsedTime < minimumLoginTimeInMs) {
-            await new Promise((resolve) => setTimeout(resolve, timeToWait));
+        if (!consumed) {
+            await this.tokenStore.revokeAllUserTokens(payload.sub);
+            throw new HttpError(
+                401,
+                ErrorCodes.auth.unauthorized.code,
+                "Session revoked, please login again",
+                []
+            );
         }
 
-        return {
-            user,
-            tokens: {
-                accessToken,
-                refreshToken
-            }
-        };
+        const user = await this.repository.getUserById(payload.sub);
+        if (!user) {
+            throw new HttpError(
+                401,
+                ErrorCodes.auth.unauthorized.code,
+                "Session expired or invalid",
+                []
+            );
+        }
 
-        // return {
-        //     user: {
-        //         id: user.id,
-        //         fullName: user.fullName,
-        //         phoneNumber: user.phoneNumber,
-        //         emailAddress: user.emailAddress
-        //     },
-        //     tokens: {
-        //         accessToken,
-        //         refreshToken
-        //     }
-        // };
+        const tokens = await this.issueTokens(user);
+        return { user: sanitizeUser(user), tokens };
+    }
+
+    async logoutUser(refreshToken?: string): Promise<void> {
+        if (!refreshToken) return;
+        const payload = verifyRefreshToken(refreshToken);
+        if (payload) {
+            await this.tokenStore.consumeRefreshToken(
+                payload.jti,
+                payload.sub
+            );
+        }
+    }
+
+    async getMe(userId: string): Promise<PublicUser> {
+        const user = await this.repository.getUserById(userId);
+        if (!user) {
+            throw new HttpError(
+                401,
+                ErrorCodes.auth.unauthorized.code,
+                "Account no longer exists",
+                []
+            );
+        }
+        return sanitizeUser(user);
+    }
+
+    private async issueTokens(user: UserRow): Promise<AuthTokens> {
+        const jti = v4();
+        const accessToken = generateAccessToken({
+            sub: user.id,
+            emailAddress: user.emailAddress,
+            fullName: user.fullName
+        });
+        const refreshToken = generateRefreshToken(user.id, jti);
+
+        await this.tokenStore.saveRefreshToken(
+            jti,
+            user.id,
+            getTokenRemainingSeconds(refreshToken)
+        );
+
+        return { accessToken, refreshToken };
     }
 }

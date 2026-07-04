@@ -1,9 +1,37 @@
 import { Request, Response } from "express";
-import { asyncHandler, HttpError, HttpSuccess } from "../../utils";
-import { AuthService } from "./auth.service";
+import {
+    asyncHandler,
+    getTokenRemainingSeconds,
+    HttpError,
+    HttpSuccess
+} from "../../utils";
+import { AuthService, AuthTokens } from "./auth.service";
 import { ErrorDetail } from "../../types";
 import { AppRequirements, ErrorCodes } from "../../constants";
 import { ENV } from "../../config";
+
+const COOKIE_BASE = {
+    httpOnly: true,
+    secure: ENV.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/"
+};
+
+function setAuthCookies(res: Response, tokens: AuthTokens) {
+    res.cookie("accessToken", tokens.accessToken, {
+        ...COOKIE_BASE,
+        maxAge: getTokenRemainingSeconds(tokens.accessToken) * 1000
+    });
+    res.cookie("refreshToken", tokens.refreshToken, {
+        ...COOKIE_BASE,
+        maxAge: getTokenRemainingSeconds(tokens.refreshToken) * 1000
+    });
+}
+
+function clearAuthCookies(res: Response) {
+    res.clearCookie("accessToken", COOKIE_BASE);
+    res.clearCookie("refreshToken", COOKIE_BASE);
+}
 
 export class AuthController {
     constructor(private service: AuthService) {}
@@ -19,7 +47,7 @@ export class AuthController {
 
         const errors: ErrorDetail[] = [];
 
-        // validation step 1: field/field values exits
+        // validation step 1: field/field values exist
         if (!fullName?.trim())
             errors.push({
                 field: "fullName",
@@ -65,49 +93,70 @@ export class AuthController {
             );
         }
 
-        // validation step 2: fields matches the app requirement
-        const fullNameLength = fullName.length;
-        if (fullNameLength < AppRequirements.auth.fullName.length.min.value) {
+        // validation step 2: fields match the app requirements
+        const requirements = AppRequirements.auth;
+        const trimmedFullName = fullName.trim();
+        const trimmedEmailAddress = emailAddress.trim().toLowerCase();
+        const trimmedPhoneNumber = phoneNumber.trim();
+
+        if (trimmedFullName.length < requirements.fullName.length.min.value) {
             errors.push({
                 field: "fullName",
                 code: ErrorCodes.input.invalid.code,
-                message: AppRequirements.auth.fullName.length.min.errorMessage
+                message: requirements.fullName.length.min.errorMessage
             });
         }
-        if (fullNameLength > AppRequirements.auth.fullName.length.max.value) {
+        if (trimmedFullName.length > requirements.fullName.length.max.value) {
             errors.push({
                 field: "fullName",
                 code: ErrorCodes.input.invalid.code,
-                message: AppRequirements.auth.fullName.length.max.errorMessage
+                message: requirements.fullName.length.max.errorMessage
             });
         }
 
-        const passwordLength = password.length;
+        if (
+            trimmedEmailAddress.length >
+                requirements.emailAddress.length.max.value ||
+            !requirements.emailAddress.pattern.value.test(trimmedEmailAddress)
+        ) {
+            errors.push({
+                field: "emailAddress",
+                code: ErrorCodes.input.invalid.code,
+                message: requirements.emailAddress.pattern.errorMessage
+            });
+        }
 
-        if (passwordLength < AppRequirements.auth.password.length.min) {
+        if (!requirements.phoneNumber.pattern.value.test(trimmedPhoneNumber)) {
+            errors.push({
+                field: "phoneNumber",
+                code: ErrorCodes.input.invalid.code,
+                message: requirements.phoneNumber.pattern.errorMessage
+            });
+        }
+
+        if (password.length < requirements.password.length.min.value) {
             errors.push({
                 field: "password",
                 code: ErrorCodes.input.invalid.code,
-                message: AppRequirements.auth.password.length.max.errorMessage
+                message: requirements.password.length.min.errorMessage
             });
         }
-        if (passwordLength > AppRequirements.auth.password.length.max) {
+        if (password.length > requirements.password.length.max.value) {
             errors.push({
                 field: "password",
                 code: ErrorCodes.input.invalid.code,
-                message: AppRequirements.auth.password.length.max.errorMessage
+                message: requirements.password.length.max.errorMessage
             });
         }
 
-        if (confirmPassword != password) {
+        if (confirmPassword !== password) {
             errors.push({
                 field: "confirmPassword",
                 code: ErrorCodes.input.invalid.code,
-                message: "Confirm password and Password didn't matched"
+                message: "Confirm password and Password didn't match"
             });
         }
 
-        // if not passed above throw error instantly before proceeding to next validation step
         if (errors.length > 0) {
             throw new HttpError(
                 400,
@@ -117,17 +166,14 @@ export class AuthController {
             );
         }
 
-        // TODO:Hash the password
-        const hashedPassword = password;
+        const serviceResponse = await this.service.signupUser({
+            fullName: trimmedFullName,
+            emailAddress: trimmedEmailAddress,
+            phoneNumber: trimmedPhoneNumber,
+            password
+        });
 
-        const user = {
-            fullName: fullName.trim(),
-            emailAddress: emailAddress.trim().toLowerCase(),
-            phoneNumber: phoneNumber,
-            password: hashedPassword
-        };
-
-        const userCreated = await this.service.singupUser(user);
+        setAuthCookies(res, serviceResponse.tokens);
 
         return res
             .status(201)
@@ -135,7 +181,7 @@ export class AuthController {
                 new HttpSuccess(
                     201,
                     "User created successfully",
-                    userCreated,
+                    { user: serviceResponse.user },
                     req.meta
                 )
             );
@@ -144,35 +190,26 @@ export class AuthController {
     login = asyncHandler(async (req: Request, res: Response) => {
         const { emailAddress, password } = req.body;
 
-        if (!emailAddress?.trim() || !password) {
+        const errors: ErrorDetail[] = [];
+        if (!emailAddress?.trim())
+            errors.push({
+                field: "emailAddress",
+                code: ErrorCodes.input.invalid.code,
+                message: "Email address is required"
+            });
+        if (!password)
+            errors.push({
+                field: "password",
+                code: ErrorCodes.input.invalid.code,
+                message: "Password is required"
+            });
+
+        if (errors.length > 0) {
             throw new HttpError(
                 400,
                 ErrorCodes.input.invalid.code,
                 "Email address and password are required",
-                [
-                    {
-                        field: "emailAddress",
-                        code: ErrorCodes.input.invalid.code,
-                        message: "Email address is required"
-                    },
-                    {
-                        field: "password",
-                        code: ErrorCodes.input.invalid.code,
-                        message: "Password is required"
-                    }
-                ]
-            );
-        }
-
-        if (
-            password.length < AppRequirements.auth.password.length.min.value ||
-            password.length > AppRequirements.auth.password.length.max.value
-        ) {
-            throw new HttpError(
-                400,
-                ErrorCodes.input.invalid.code,
-                "Invalid credentials",
-                []
+                errors
             );
         }
 
@@ -181,25 +218,75 @@ export class AuthController {
             password
         });
 
+        setAuthCookies(res, serviceResponse.tokens);
+
         return res
             .status(200)
-            .cookie("accessToken", serviceResponse.tokens.accessToken, {
-                httpOnly: true,
-                secure: ENV.NODE_ENV === "production",
-                sameSite: "strict"
-            })
-            .cookie("refreshToken", serviceResponse.tokens.refreshToken, {
-                httpOnly: true,
-                secure: ENV.NODE_ENV === "production",
-                sameSite: "strict"
-            })
             .json(
                 new HttpSuccess(
                     200,
                     "User logged in successfully",
-                    serviceResponse,
+                    { user: serviceResponse.user },
                     req.meta
                 )
             );
+    });
+
+    refresh = asyncHandler(async (req: Request, res: Response) => {
+        const refreshToken: string | undefined = req.cookies?.refreshToken;
+
+        if (!refreshToken) {
+            throw new HttpError(
+                401,
+                ErrorCodes.auth.unauthorized.code,
+                "Authentication required",
+                []
+            );
+        }
+
+        try {
+            const serviceResponse =
+                await this.service.refreshUserTokens(refreshToken);
+            setAuthCookies(res, serviceResponse.tokens);
+
+            return res
+                .status(200)
+                .json(
+                    new HttpSuccess(
+                        200,
+                        "Session refreshed successfully",
+                        { user: serviceResponse.user },
+                        req.meta
+                    )
+                );
+        } catch (error) {
+            clearAuthCookies(res);
+            throw error;
+        }
+    });
+
+    logout = asyncHandler(async (req: Request, res: Response) => {
+        await this.service.logoutUser(req.cookies?.refreshToken);
+        clearAuthCookies(res);
+
+        return res
+            .status(200)
+            .json(
+                new HttpSuccess(
+                    200,
+                    "User logged out successfully",
+                    null,
+                    req.meta
+                )
+            );
+    });
+
+    me = asyncHandler(async (req: Request, res: Response) => {
+        // req.user is guaranteed by requireAuth on this route
+        const user = await this.service.getMe(req.user!.id);
+
+        return res
+            .status(200)
+            .json(new HttpSuccess(200, "Current user", { user }, req.meta));
     });
 }
