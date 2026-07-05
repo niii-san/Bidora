@@ -10,7 +10,8 @@ import {
     Settings,
     ShieldCheck,
     Tag,
-    UserRound
+    UserRound,
+    Wallet
 } from "lucide-react";
 import { logoutAction } from "@/lib/actions/auth";
 import { User } from "@/lib/types";
@@ -89,6 +90,12 @@ export function UserMenu({ user }: { user: User }) {
                     <Link href="/sell">
                         <Gavel className="size-4" aria-hidden />
                         Sell an item
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href="/wallet">
+                        <Wallet className="size-4" aria-hidden />
+                        Wallet
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>

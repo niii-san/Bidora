@@ -13,6 +13,7 @@ const PROTECTED_PREFIXES = [
     "/settings",
     "/sell",
     "/my-listings",
+    "/wallet",
     "/admin"
 ];
 const AUTH_PAGES = ["/login", "/signup"];
@@ -125,6 +126,7 @@ export const config = {
         "/settings/:path*",
         "/sell/:path*",
         "/my-listings/:path*",
+        "/wallet/:path*",
         "/admin/:path*",
         "/login",
         "/signup",

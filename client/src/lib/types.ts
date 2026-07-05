@@ -37,6 +37,57 @@ export interface PublicProfile {
 export interface AdminUser extends Omit<User, "sellerVerified"> {
   suspendedAt: string | null;
   suspensionReason: string | null;
+  balance: number;
+}
+
+// ---- wallet ----
+
+export type WalletTransactionType =
+  | "admin_credit"
+  | "admin_debit"
+  | "bid_capture"
+  | "escrow_release"
+  | "escrow_refund";
+
+export interface Wallet {
+  balance: number;
+  /** locked while leading auctions */
+  held: number;
+  available: number;
+}
+
+export interface WalletTransaction {
+  id: string;
+  type: WalletTransactionType;
+  amount: number;
+  balanceAfter: number;
+  note: string | null;
+  listingId: string | null;
+  createdAt: string;
+}
+
+export const WALLET_TRANSACTION_LABELS: Record<
+  WalletTransactionType,
+  string
+> = {
+  admin_credit: "Funds added",
+  admin_debit: "Funds deducted",
+  bid_capture: "Auction payment (to escrow)",
+  escrow_release: "Sale payout",
+  escrow_refund: "Refund",
+};
+
+export type EscrowStatus = "held" | "released" | "refunded";
+
+export interface Escrow {
+  id: string;
+  amount: number;
+  status: EscrowStatus;
+  listing: { id: string; title: string };
+  buyer: { id: string; fullName: string; emailAddress: string };
+  seller: { id: string; fullName: string; emailAddress: string };
+  resolvedAt: string | null;
+  createdAt: string;
 }
 
 export interface Pagination {

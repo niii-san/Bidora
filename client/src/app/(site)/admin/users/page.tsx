@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
-import { AdminUser } from "@/lib/types";
+import { AdminUser, formatPrice } from "@/lib/types";
 import { formatDateTime } from "@/lib/format";
 import { UserActions } from "@/components/admin/user-actions";
+import { BalanceAdjustButton } from "@/components/admin/balance-adjust-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,6 +73,7 @@ export default async function AdminUsersPage({
               <TableHead>User</TableHead>
               <TableHead>Role</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead className="text-right">Balance</TableHead>
               <TableHead>Joined</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
@@ -110,15 +112,21 @@ export default async function AdminUsersPage({
                     <Badge variant="outline">Active</Badge>
                   )}
                 </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatPrice(account.balance)}
+                </TableCell>
                 <TableCell className="text-xs text-muted-foreground">
                   {formatDateTime(account.createdAt)}
                 </TableCell>
                 <TableCell className="text-right">
-                  <UserActions
-                    userId={account.id}
-                    status={account.status}
-                    role={account.role}
-                  />
+                  <div className="flex justify-end gap-2">
+                    <BalanceAdjustButton userId={account.id} />
+                    <UserActions
+                      userId={account.id}
+                      status={account.status}
+                      role={account.role}
+                    />
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
