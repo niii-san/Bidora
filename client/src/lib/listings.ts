@@ -1,6 +1,6 @@
 import "server-only";
 import { apiFetch, ApiPagination } from "./api";
-import { Bid, BidContext, CategoryNode, Listing } from "./types";
+import { BidContext, CategoryNode, LeaderboardEntry, Listing } from "./types";
 
 export interface BrowseParams {
   q?: string;
@@ -35,21 +35,17 @@ export async function getListing(id: string): Promise<Listing | null> {
   return res.ok ? (res.data?.listing ?? null) : null;
 }
 
-export async function getBids(
-  id: string,
-  page = 1
-): Promise<{
-  bids: Bid[];
+export async function getBidders(id: string): Promise<{
+  bidders: LeaderboardEntry[];
   context: BidContext | null;
-  pagination: ApiPagination | null;
 }> {
-  const res = await apiFetch<{ bids: Bid[]; context: BidContext }>(
-    `/listings/${id}/bids?page=${page}&limit=20`
-  );
+  const res = await apiFetch<{
+    bidders: LeaderboardEntry[];
+    context: BidContext;
+  }>(`/listings/${id}/bids`);
   return {
-    bids: res.ok ? (res.data?.bids ?? []) : [],
+    bidders: res.ok ? (res.data?.bidders ?? []) : [],
     context: res.ok ? (res.data?.context ?? null) : null,
-    pagination: res.pagination ?? null,
   };
 }
 

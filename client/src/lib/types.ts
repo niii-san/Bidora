@@ -235,14 +235,14 @@ export interface Listing {
 
 // ---- bids ----
 
-/** Public bid history entry — bidder identity is always masked. */
-export interface Bid {
-  id: string;
+/** Public leaderboard row — one entry per bidder, identity masked. */
+export interface LeaderboardEntry {
   bidderAlias: string;
   isYou: boolean;
+  /** the bidder's highest visible amount (never their private max) */
   amount: number;
-  isAuto: boolean;
-  createdAt: string;
+  isLeading: boolean;
+  lastBidAt: string;
 }
 
 /** The viewer-specific bidding state of a listing. */
@@ -250,6 +250,7 @@ export interface BidContext {
   listingId: string;
   currentPrice: number | null;
   bidCount: number;
+  bidderCount: number;
   endsAt: string | null;
   /** null when the auction is not open for bids */
   minNextBid: number | null;
@@ -257,6 +258,8 @@ export interface BidContext {
   reserveMet: boolean | null;
   isLeading: boolean;
   myMaxAmount: number | null;
+  /** the viewer's spendable wallet balance; null when anonymous */
+  myAvailable: number | null;
 }
 
 /** Staff bid view — real identity, private ceiling, retraction state. */

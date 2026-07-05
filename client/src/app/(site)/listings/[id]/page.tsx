@@ -12,7 +12,7 @@ import {
   Truck,
   Zap,
 } from "lucide-react";
-import { getBids, getListing } from "@/lib/listings";
+import { getBidders, getListing } from "@/lib/listings";
 import { getCurrentUser } from "@/lib/auth";
 import {
   CONDITION_LABELS,
@@ -26,7 +26,7 @@ import { formatDateTime } from "@/lib/format";
 import { ImageGallery } from "@/components/listings/image-gallery";
 import { Countdown } from "@/components/listings/countdown";
 import { BidPanel } from "@/components/listings/bid-panel";
-import { BidHistory } from "@/components/listings/bid-history";
+import { BidLeaderboard } from "@/components/listings/bid-leaderboard";
 import { VerifiedBadge } from "@/components/verified-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -73,17 +73,14 @@ function shippingSummary(listing: Listing): string {
 
 export default async function ListingDetailPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ bidsPage?: string }>;
 }) {
-  const [{ id }, query] = await Promise.all([params, searchParams]);
-  const bidsPage = Math.max(1, parseInt(query.bidsPage ?? "") || 1);
+  const { id } = await params;
   const [listing, user, bidData] = await Promise.all([
     getListing(id),
     getCurrentUser(),
-    getBids(id, bidsPage),
+    getBidders(id),
   ]);
   if (!listing) notFound();
 
@@ -92,7 +89,8 @@ export default async function ListingDetailPage({
   const seller = listing.seller;
   const sellerAvatar = mediaUrl(seller.avatarUrl);
   const isLive = listing.status === "active";
-  const { bids, context, pagination } = bidData;
+  const { bidders, context } = bidData;
+  const bidderCount = context?.bidderCount ?? bidders.length;
   const wonByViewer =
     listing.status === "sold" && context !== null && context.isLeading;
 
@@ -141,11 +139,7 @@ export default async function ListingDetailPage({
             </CardContent>
           </Card>
 
-          <BidHistory
-            listingId={listing.id}
-            bids={bids}
-            pagination={pagination}
-          />
+          <BidLeaderboard bidders={bidders} />
 
           {isStaff && (
             <p className="text-xs text-muted-foreground">
@@ -200,7 +194,7 @@ export default async function ListingDetailPage({
                 <div className="text-right">
                   <p className="text-sm text-muted-foreground">
                     <Gavel className="mr-1 inline size-4" aria-hidden />
-                    {listing.bidCount} bid{listing.bidCount === 1 ? "" : "s"}
+                    {bidderCount} bidder{bidderCount === 1 ? "" : "s"}
                   </p>
                   {isLive && (
                     <p className="text-sm font-medium">
