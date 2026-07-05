@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm";
 import { DrizzleDB, PgSchemaType } from "../../db";
 import { BidRow, DbClient } from "./bids.types";
 
@@ -125,15 +125,30 @@ export class BidsRepository {
     }
 
     /** Staff history: every row (incl. retracted) with the real bidder. */
-    async listAllBidsWithBidders(listingId: string) {
+    async listAllBidsWithBidders(
+        listingId: string,
+        page: number,
+        limit: number
+    ) {
         const bids = this.schema.bidsTable;
         const users = this.schema.usersTable;
-        return this.db
+        const filter = eq(bids.listingId, listingId);
+
+        const rows = await this.db
             .select({ bid: bids, bidder: users })
             .from(bids)
             .innerJoin(users, eq(bids.bidderId, users.id))
-            .where(eq(bids.listingId, listingId))
-            .orderBy(desc(bids.createdAt), desc(bids.seq));
+            .where(filter)
+            .orderBy(desc(bids.createdAt), desc(bids.seq))
+            .limit(limit)
+            .offset((page - 1) * limit);
+
+        const [{ total }] = await this.db
+            .select({ total: count() })
+            .from(bids)
+            .where(filter);
+
+        return { rows, total };
     }
 
     async countDistinctBidders(

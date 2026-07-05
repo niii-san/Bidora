@@ -249,7 +249,12 @@ export class BidsService {
      * highest visible amount, never the private ceiling) plus the
      * viewer's own bid context.
      */
-    async getLeaderboard(listingId: string, viewer: AuthUser | null) {
+    async getLeaderboard(
+        listingId: string,
+        viewer: AuthUser | null,
+        page: number,
+        limit: number
+    ) {
         const listing = await this.repository.getListingById(listingId);
         if (!listing) throw notFoundError();
 
@@ -280,7 +285,7 @@ export class BidsService {
             });
         }
 
-        const bidders: LeaderboardEntry[] = [...byBidder.entries()]
+        const allBidders: LeaderboardEntry[] = [...byBidder.entries()]
             .map(([bidderId, entry]) => ({
                 bidderAlias: bidderAliasFor(listingId, bidderId),
                 isYou: viewer?.id === bidderId,
@@ -294,6 +299,7 @@ export class BidsService {
                     b.amount - a.amount ||
                     a.lastBidAt.getTime() - b.lastBidAt.getTime()
             );
+        const bidders = allBidders.slice((page - 1) * limit, page * limit);
 
         const tiers = await this.bidIncrementsService.listTiers();
         const state = await this.engineStateOf(listing);
@@ -313,18 +319,26 @@ export class BidsService {
             tiers
         );
 
-        return { bidders, context };
+        return { bidders, total: allBidders.length, context };
     }
 
     // ---- staff ----
 
     /** Full history with real identities, for admin/moderator review. */
-    async getStaffHistory(listingId: string): Promise<StaffBid[]> {
+    async getStaffHistory(
+        listingId: string,
+        page: number,
+        limit: number
+    ): Promise<{ bids: StaffBid[]; total: number }> {
         const listing = await this.repository.getListingById(listingId);
         if (!listing) throw notFoundError();
 
-        const rows = await this.repository.listAllBidsWithBidders(listingId);
-        return rows.map(({ bid, bidder }) => ({
+        const { rows, total } = await this.repository.listAllBidsWithBidders(
+            listingId,
+            page,
+            limit
+        );
+        const bids = rows.map(({ bid, bidder }) => ({
             id: bid.id,
             seq: bid.seq,
             bidder: {
@@ -340,6 +354,7 @@ export class BidsService {
             retractionReason: bid.retractionReason,
             createdAt: bid.createdAt
         }));
+        return { bids, total };
     }
 
     /**
@@ -352,10 +367,10 @@ export class BidsService {
         actor: AuthUser,
         bidId: string,
         reason: string
-    ): Promise<StaffBid[]> {
+    ): Promise<void> {
         const tiers = await this.bidIncrementsService.listTiers();
 
-        const listingId = await this.repository.transaction(async (tx) => {
+        await this.repository.transaction(async (tx) => {
             const bid = await this.repository.getBidById(bidId, tx);
             if (!bid) {
                 throw new HttpError(
@@ -464,10 +479,7 @@ export class BidsService {
                 tx
             );
 
-            return listing.id;
         });
-
-        return this.getStaffHistory(listingId);
     }
 
     /**

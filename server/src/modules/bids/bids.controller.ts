@@ -2,7 +2,34 @@ import { Request, Response } from "express";
 import { asyncHandler, HttpError, HttpSuccess } from "../../utils";
 import { BidsService } from "./bids.service";
 import { AppRequirements, ErrorCodes } from "../../constants";
-import { ErrorDetail } from "../../types";
+import { ErrorDetail, Pagination } from "../../types";
+
+const MAX_PAGE_SIZE = 100;
+
+function buildPagination(
+    page: number,
+    limit: number,
+    total: number
+): Pagination {
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    return {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1
+    };
+}
+
+function pageParams(req: Request, defaultLimit: number) {
+    const page = Math.max(1, parseInt(String(req.query.page)) || 1);
+    const limit = Math.min(
+        MAX_PAGE_SIZE,
+        Math.max(1, parseInt(String(req.query.limit)) || defaultLimit)
+    );
+    return { page, limit };
+}
 
 function fieldError(field: string, message: string): ErrorDetail {
     return { field, code: ErrorCodes.input.invalid.code, message };
@@ -54,10 +81,14 @@ export class BidsController {
     });
 
     leaderboard = asyncHandler(async (req: Request, res: Response) => {
-        const { bidders, context } = await this.service.getLeaderboard(
-            String(req.params.listingId),
-            req.user ?? null
-        );
+        const { page, limit } = pageParams(req, 20);
+        const { bidders, total, context } =
+            await this.service.getLeaderboard(
+                String(req.params.listingId),
+                req.user ?? null,
+                page,
+                limit
+            );
 
         return res
             .status(200)
@@ -66,7 +97,8 @@ export class BidsController {
                     200,
                     "Bidders",
                     { bidders, context },
-                    req.meta
+                    req.meta,
+                    buildPagination(page, limit, total)
                 )
             );
     });
@@ -74,13 +106,24 @@ export class BidsController {
     // ---- staff ----
 
     staffHistory = asyncHandler(async (req: Request, res: Response) => {
-        const bids = await this.service.getStaffHistory(
-            String(req.params.listingId)
+        const { page, limit } = pageParams(req, 50);
+        const { bids, total } = await this.service.getStaffHistory(
+            String(req.params.listingId),
+            page,
+            limit
         );
 
         return res
             .status(200)
-            .json(new HttpSuccess(200, "Bid history", { bids }, req.meta));
+            .json(
+                new HttpSuccess(
+                    200,
+                    "Bid history",
+                    { bids },
+                    req.meta,
+                    buildPagination(page, limit, total)
+                )
+            );
     });
 
     retract = asyncHandler(async (req: Request, res: Response) => {
@@ -102,7 +145,7 @@ export class BidsController {
             );
         }
 
-        const bids = await this.service.retractBid(
+        await this.service.retractBid(
             req.user!,
             String(req.params.bidId),
             reason
@@ -110,6 +153,6 @@ export class BidsController {
 
         return res
             .status(200)
-            .json(new HttpSuccess(200, "Bid retracted", { bids }, req.meta));
+            .json(new HttpSuccess(200, "Bid retracted", null, req.meta));
     });
 }
