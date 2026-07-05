@@ -7,14 +7,14 @@ export type DbClient =
     | DrizzleDB
     | Parameters<Parameters<DrizzleDB["transaction"]>[0]>[0];
 
-/** Public history entry — bidder identity is always masked. */
-export interface PublicBid {
-    id: string;
+/** Public leaderboard row — one entry per bidder, identity masked. */
+export interface LeaderboardEntry {
     bidderAlias: string;
     isYou: boolean;
+    /** the bidder's highest visible amount (never their private max) */
     amount: number;
-    isAuto: boolean;
-    createdAt: Date;
+    isLeading: boolean;
+    lastBidAt: Date;
 }
 
 /** Staff view — real identity, private ceiling, retraction state. */
@@ -36,6 +36,8 @@ export interface BidContext {
     listingId: string;
     currentPrice: number | null;
     bidCount: number;
+    /** distinct bidders standing in the auction */
+    bidderCount: number;
     endsAt: Date | null;
     /** null when the auction is not open for bids */
     minNextBid: number | null;
@@ -44,4 +46,6 @@ export interface BidContext {
     isLeading: boolean;
     /** the viewer's own proxy ceiling on this listing */
     myMaxAmount: number | null;
+    /** the viewer's spendable wallet balance; null when anonymous */
+    myAvailable: number | null;
 }

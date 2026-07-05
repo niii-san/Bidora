@@ -126,6 +126,14 @@ export class WalletService {
         });
     }
 
+    /** Spendable balance right now (no locks) — for display contexts. */
+    async quickAvailable(userId: string): Promise<number> {
+        const user = await this.repository.getUserById(userId);
+        if (!user) return 0;
+        const held = await this.repository.getHeldSum(userId);
+        return user.balance - held;
+    }
+
     // ---- bid-engine primitives ----
     // All run inside the caller's transaction, which must already hold
     // the listing row lock; these take the user row lock second — keep
@@ -147,6 +155,14 @@ export class WalletService {
             held +
             (own?.userId === userId ? own.amount : 0)
         );
+    }
+
+    /** Spendable balance inside a tx (own holds count as locked). */
+    async availableWithin(tx: DbClient, userId: string): Promise<number> {
+        const user = await this.repository.getUserForUpdate(userId, tx);
+        if (!user) return 0;
+        const held = await this.repository.getHeldSum(userId, tx);
+        return user.balance - held;
     }
 
     async assertCanCover(

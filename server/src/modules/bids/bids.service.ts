@@ -5,7 +5,7 @@ import {
     BidContext,
     BidRow,
     DbClient,
-    PublicBid,
+    LeaderboardEntry,
     StaffBid
 } from "./bids.types";
 import {
@@ -224,23 +224,32 @@ export class BidsService {
                 tx
             );
 
+            const bidderCount = await this.repository.countDistinctBidders(
+                listingId,
+                tx
+            );
+            const myAvailable = await this.walletService.availableWithin(
+                tx,
+                bidder.id
+            );
             return this.buildContext(
                 { ...listing, ...outcome.state, bidCount, endsAt },
                 outcome.state,
                 bidder.id,
                 maxAmount,
+                bidderCount,
+                myAvailable,
                 tiers
             );
         });
     }
 
-    /** Public bid history (masked) plus the viewer's own bid context. */
-    async getHistory(
-        listingId: string,
-        viewer: AuthUser | null,
-        page: number,
-        limit: number
-    ) {
+    /**
+     * Public leaderboard — one masked row per standing bidder (their
+     * highest visible amount, never the private ceiling) plus the
+     * viewer's own bid context.
+     */
+    async getLeaderboard(listingId: string, viewer: AuthUser | null) {
         const listing = await this.repository.getListingById(listingId);
         if (!listing) throw notFoundError();
 
@@ -254,34 +263,57 @@ export class BidsService {
             seller.status === "active";
         if (!publiclyVisible && !privileged) throw notFoundError();
 
-        const { rows, total } = await this.repository.listActiveBids(
-            listingId,
-            page,
-            limit
-        );
-        const bids: PublicBid[] = rows.map((row) => ({
-            id: row.id,
-            bidderAlias: bidderAliasFor(listingId, row.bidderId),
-            isYou: viewer?.id === row.bidderId,
-            amount: row.amount,
-            isAuto: row.isAuto,
-            createdAt: row.createdAt
-        }));
+        const rows = await this.repository.listActiveBids(listingId);
+        const byBidder = new Map<
+            string,
+            { amount: number; lastBidAt: Date }
+        >();
+        for (const row of rows) {
+            const entry = byBidder.get(row.bidderId);
+            byBidder.set(row.bidderId, {
+                amount: Math.max(entry?.amount ?? 0, row.amount),
+                // user-placed bids mark activity; auto-raises don't
+                lastBidAt:
+                    row.isAuto && entry
+                        ? entry.lastBidAt
+                        : row.createdAt
+            });
+        }
+
+        const bidders: LeaderboardEntry[] = [...byBidder.entries()]
+            .map(([bidderId, entry]) => ({
+                bidderAlias: bidderAliasFor(listingId, bidderId),
+                isYou: viewer?.id === bidderId,
+                amount: entry.amount,
+                isLeading: listing.leadingBidderId === bidderId,
+                lastBidAt: entry.lastBidAt
+            }))
+            .sort(
+                (a, b) =>
+                    Number(b.isLeading) - Number(a.isLeading) ||
+                    b.amount - a.amount ||
+                    a.lastBidAt.getTime() - b.lastBidAt.getTime()
+            );
 
         const tiers = await this.bidIncrementsService.listTiers();
         const state = await this.engineStateOf(listing);
         const myMax = viewer
             ? await this.repository.getEffectiveMax(listingId, viewer.id)
             : null;
+        const myAvailable = viewer
+            ? await this.walletService.quickAvailable(viewer.id)
+            : null;
         const context = this.buildContext(
             listing,
             state,
             viewer?.id ?? null,
             myMax,
+            byBidder.size,
+            myAvailable,
             tiers
         );
 
-        return { bids, total, context };
+        return { bidders, context };
     }
 
     // ---- staff ----
@@ -628,6 +660,8 @@ export class BidsService {
         state: EngineState,
         viewerId: string | null,
         myMaxAmount: number | null,
+        bidderCount: number,
+        myAvailable: number | null,
         tiers: BidIncrementTier[]
     ): BidContext {
         const open =
@@ -638,6 +672,7 @@ export class BidsService {
             listingId: listing.id,
             currentPrice: listing.currentPrice,
             bidCount: listing.bidCount,
+            bidderCount,
             endsAt: listing.endsAt,
             minNextBid: open ? minNextBid(state, tiers) : null,
             hasReserve: listing.reservePrice !== null,
@@ -648,7 +683,8 @@ export class BidsService {
                     : null,
             isLeading:
                 viewerId !== null && state.leaderId === viewerId,
-            myMaxAmount
+            myMaxAmount,
+            myAvailable
         };
     }
 }

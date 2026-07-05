@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { DrizzleDB, PgSchemaType } from "../../db";
 import { BidRow, DbClient } from "./bids.types";
 
@@ -106,28 +106,22 @@ export class BidsRepository {
         await client.insert(this.schema.bidsTable).values(rows);
     }
 
-    /** Public history: active rows only, newest event first. */
-    async listActiveBids(listingId: string, page: number, limit: number) {
+    /** Every standing bid event of a listing, auction order. The
+     * leaderboard is aggregated from these in the service so timestamp
+     * values go through the column's UTC mapping. */
+    async listActiveBids(listingId: string): Promise<BidRow[]> {
         const bids = this.schema.bidsTable;
-        const filter = and(
-            eq(bids.listingId, listingId),
-            eq(bids.status, "active")
-        );
-
-        const rows = await this.db
+        return this.db
             .select()
             .from(bids)
-            .where(filter)
-            .orderBy(desc(bids.seq))
-            .limit(limit)
-            .offset((page - 1) * limit);
-
-        const [{ total }] = await this.db
-            .select({ total: count() })
-            .from(bids)
-            .where(filter);
-
-        return { rows, total };
+            .where(
+                and(
+                    eq(bids.listingId, listingId),
+                    eq(bids.status, "active")
+                )
+            )
+            .orderBy(asc(bids.seq))
+            .limit(2000);
     }
 
     /** Staff history: every row (incl. retracted) with the real bidder. */
@@ -140,6 +134,25 @@ export class BidsRepository {
             .innerJoin(users, eq(bids.bidderId, users.id))
             .where(eq(bids.listingId, listingId))
             .orderBy(desc(bids.createdAt), desc(bids.seq));
+    }
+
+    async countDistinctBidders(
+        listingId: string,
+        client: DbClient = this.db
+    ): Promise<number> {
+        const bids = this.schema.bidsTable;
+        const [row] = await client
+            .select({
+                value: sql<number>`count(distinct ${bids.bidderId})`
+            })
+            .from(bids)
+            .where(
+                and(
+                    eq(bids.listingId, listingId),
+                    eq(bids.status, "active")
+                )
+            );
+        return Number(row?.value ?? 0);
     }
 
     /** User-placed submissions still standing, in auction order — the

@@ -2,25 +2,7 @@ import { Request, Response } from "express";
 import { asyncHandler, HttpError, HttpSuccess } from "../../utils";
 import { BidsService } from "./bids.service";
 import { AppRequirements, ErrorCodes } from "../../constants";
-import { ErrorDetail, Pagination } from "../../types";
-
-const MAX_PAGE_SIZE = 60;
-
-function buildPagination(
-    page: number,
-    limit: number,
-    total: number
-): Pagination {
-    const totalPages = Math.max(1, Math.ceil(total / limit));
-    return {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNext: page < totalPages,
-        hasPrev: page > 1
-    };
-}
+import { ErrorDetail } from "../../types";
 
 function fieldError(field: string, message: string): ErrorDetail {
     return { field, code: ErrorCodes.input.invalid.code, message };
@@ -71,18 +53,10 @@ export class BidsController {
         );
     });
 
-    history = asyncHandler(async (req: Request, res: Response) => {
-        const page = Math.max(1, parseInt(String(req.query.page)) || 1);
-        const limit = Math.min(
-            MAX_PAGE_SIZE,
-            Math.max(1, parseInt(String(req.query.limit)) || 20)
-        );
-
-        const { bids, total, context } = await this.service.getHistory(
+    leaderboard = asyncHandler(async (req: Request, res: Response) => {
+        const { bidders, context } = await this.service.getLeaderboard(
             String(req.params.listingId),
-            req.user ?? null,
-            page,
-            limit
+            req.user ?? null
         );
 
         return res
@@ -90,10 +64,9 @@ export class BidsController {
             .json(
                 new HttpSuccess(
                     200,
-                    "Bid history",
-                    { bids, context },
-                    req.meta,
-                    buildPagination(page, limit, total)
+                    "Bidders",
+                    { bidders, context },
+                    req.meta
                 )
             );
     });

@@ -4,7 +4,7 @@ import { bidsController } from "./bids.composition";
 
 // Mounted under /listings alongside the listings router
 export const bidsRouter = Router();
-bidsRouter.get("/:listingId/bids", optionalAuth, bidsController.history);
+bidsRouter.get("/:listingId/bids", optionalAuth, bidsController.leaderboard);
 bidsRouter.post("/:listingId/bids", requireAuth, bidsController.place);
 
 // Mounted under /admin — real identities; retraction is admin-only
