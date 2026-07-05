@@ -7,14 +7,20 @@ import {
     ListingInput,
     ListingRow,
     ListingStatus,
+    JoinedListingRow,
     OwnerListing,
-    PublicListing,
-    SellerCard,
-    UserRow
+    PublicListing
 } from "./listings.types";
+import {
+    groupImagesByListing,
+    imageViews,
+    toOwnerListing,
+    toPublicListing
+} from "./listings.mappers";
+import { WatchlistRepository } from "../watchlist/watchlist.repository";
 import { CategoriesService } from "../categories/categories.service";
 import { SettingsService } from "../settings/settings.service";
-import { HttpError, avatarUrlFor } from "../../utils";
+import { HttpError } from "../../utils";
 import { AppRequirements, ErrorCodes } from "../../constants";
 import { AuthUser, ErrorDetail } from "../../types";
 import {
@@ -23,12 +29,6 @@ import {
     processAndStoreImage,
     resolveStoredFile
 } from "../../lib";
-
-type CategoryRowLite = {
-    id: string;
-    name: string;
-    slug: string;
-} | null;
 
 // Statuses in which a listing has never been live and carries no bids
 const PRE_LIVE_STATUSES: ListingStatus[] = [
@@ -72,84 +72,6 @@ function fieldError(field: string, message: string): ErrorDetail {
     return { field, code: ErrorCodes.input.invalid.code, message };
 }
 
-function imageViews(images: ListingImageRow[]): ListingImageView[] {
-    return images.map((image) => ({
-        id: image.id,
-        url: `/static/images/listings/${image.imagePath}`,
-        thumbnailUrl: `/static/images/listings/${image.thumbnailPath}`,
-        sortOrder: image.sortOrder
-    }));
-}
-
-function sellerCard(user: UserRow): SellerCard {
-    return {
-        id: user.id,
-        fullName: user.fullName,
-        avatarUrl: avatarUrlFor(user.avatarPath),
-        location: user.location,
-        sellerVerified: user.sellerVerifiedAt !== null,
-        ratingAverage:
-            user.ratingCount > 0
-                ? Math.round((user.ratingSum / user.ratingCount) * 10) / 10
-                : null,
-        ratingCount: user.ratingCount,
-        completedTransactionCount: user.completedTransactionCount
-    };
-}
-
-function toPublicListing(
-    listing: ListingRow,
-    images: ListingImageRow[],
-    seller: UserRow,
-    category: CategoryRowLite
-): PublicListing {
-    return {
-        id: listing.id,
-        title: listing.title,
-        description: listing.description,
-        category: category
-            ? { id: category.id, name: category.name, slug: category.slug }
-            : null,
-        condition: listing.condition,
-        startingPrice: listing.startingPrice,
-        currentPrice: listing.currentPrice,
-        buyNowPrice: listing.buyNowPrice,
-        hasReserve: listing.reservePrice !== null,
-        reserveMet:
-            listing.reservePrice !== null && listing.currentPrice !== null
-                ? listing.currentPrice >= listing.reservePrice
-                : null,
-        bidCount: listing.bidCount,
-        status: listing.status,
-        scheduledStartAt: listing.scheduledStartAt,
-        startedAt: listing.startedAt,
-        endsAt: listing.endsAt,
-        antiSnipeWindowSecs: listing.antiSnipeWindowSecs,
-        antiSnipeExtensionSecs: listing.antiSnipeExtensionSecs,
-        location: listing.location,
-        shippingMethod: listing.shippingMethod,
-        shippingPayer: listing.shippingPayer,
-        shippingCost: listing.shippingCost,
-        images: imageViews(images),
-        seller: sellerCard(seller),
-        createdAt: listing.createdAt
-    };
-}
-
-function toOwnerListing(
-    listing: ListingRow,
-    images: ListingImageRow[],
-    seller: UserRow,
-    category: CategoryRowLite
-): OwnerListing {
-    return {
-        ...toPublicListing(listing, images, seller, category),
-        reservePrice: listing.reservePrice,
-        durationHours: listing.durationHours,
-        rejectionReason: listing.rejectionReason
-    };
-}
-
 function isStaff(user: AuthUser): boolean {
     return user.role === "admin" || user.role === "moderator";
 }
@@ -158,7 +80,8 @@ export class ListingsService {
     constructor(
         private readonly repository: ListingsRepository,
         private readonly categoriesService: CategoriesService,
-        private readonly settingsService: SettingsService
+        private readonly settingsService: SettingsService,
+        private readonly watchlistRepository: WatchlistRepository
     ) {}
 
     // ---- create / edit / publish ----
@@ -502,7 +425,10 @@ export class ListingsService {
 
     // ---- reading ----
 
-    async browseListings(query: BrowseListingsQuery & { category?: string }) {
+    async browseListings(
+        query: BrowseListingsQuery & { category?: string },
+        viewer: AuthUser | null = null
+    ) {
         let categoryIds: string[] | undefined;
         if (query.category) {
             categoryIds = await this.resolveCategorySubtree(query.category);
@@ -516,25 +442,68 @@ export class ListingsService {
             categoryIds
         });
 
-        const images = await this.repository.listImagesForListings(
-            rows.map((row) => row.listing.id)
-        );
-        const imagesByListing = new Map<string, ListingImageRow[]>();
-        for (const image of images) {
-            const bucket = imagesByListing.get(image.listingId) ?? [];
-            bucket.push(image);
-            imagesByListing.set(image.listingId, bucket);
-        }
+        const listings = await this.hydrateListings(rows, viewer);
+        return { listings, total };
+    }
 
-        const listings = rows.map((row) =>
+    /** "More like this" for a listing detail page. */
+    async similarListings(
+        listingId: string,
+        viewer: AuthUser | null,
+        limit: number
+    ): Promise<PublicListing[]> {
+        const listing = await this.repository.getListingById(listingId);
+        if (!listing) return [];
+        const rows = await this.repository.similarListings(listing, limit);
+        return this.hydrateListings(rows, viewer);
+    }
+
+    /** Homepage rails: ending soon, trending (most bids), and new. */
+    async homepageRails(
+        viewer: AuthUser | null,
+        limit: number
+    ): Promise<{
+        endingSoon: PublicListing[];
+        trending: PublicListing[];
+        newest: PublicListing[];
+    }> {
+        const [endingSoon, trending, newest] = await Promise.all([
+            this.repository.railEndingSoon(limit),
+            this.repository.railTrending(limit),
+            this.repository.railNewest(limit)
+        ]);
+
+        const [a, b, c] = await Promise.all([
+            this.hydrateListings(endingSoon, viewer),
+            this.hydrateListings(trending, viewer),
+            this.hydrateListings(newest, viewer)
+        ]);
+        return { endingSoon: a, trending: b, newest: c };
+    }
+
+    /** Attaches images and the viewer's watch state to joined listing rows. */
+    private async hydrateListings(
+        rows: JoinedListingRow[],
+        viewer: AuthUser | null
+    ): Promise<PublicListing[]> {
+        if (rows.length === 0) return [];
+        const ids = rows.map((row) => row.listing.id);
+        const [images, watchedSet] = await Promise.all([
+            this.repository.listImagesForListings(ids),
+            viewer
+                ? this.watchlistRepository.watchedListingIds(viewer.id, ids)
+                : Promise.resolve(new Set<string>())
+        ]);
+        const imagesByListing = groupImagesByListing(images);
+        return rows.map((row) =>
             toPublicListing(
                 row.listing,
                 imagesByListing.get(row.listing.id) ?? [],
                 row.seller,
-                row.category
+                row.category,
+                viewer ? watchedSet.has(row.listing.id) : undefined
             )
         );
-        return { listings, total };
     }
 
     async getListing(

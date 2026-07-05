@@ -1,6 +1,14 @@
-import { pgTable, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, index, customType } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { usersTable } from "./users";
 import { categoriesTable } from "./categories";
+
+// Postgres full-text search vector — drizzle has no native tsvector type.
+const tsvector = customType<{ data: string }>({
+    dataType() {
+        return "tsvector";
+    }
+});
 
 export const listingConditionEnum = pgEnum("listing_condition", [
     "new",
@@ -79,9 +87,18 @@ export const listingsTable = pgTable("listings", (t) => ({
     shippingPayer: shippingPayerEnum("shipping_payer"),
     shippingCost: t.integer("shipping_cost"),
 
+    // generated full-text index: title weighted above description
+    searchVector: tsvector("search_vector").generatedAlwaysAs(
+        sql`setweight(to_tsvector('english', coalesce(title, '')), 'A') || setweight(to_tsvector('english', coalesce(description, '')), 'B')`
+    ),
+
     createdAt: t.timestamp("created_at").defaultNow().notNull(),
     updatedAt: t.timestamp("updated_at").defaultNow().notNull()
-}));
+}), (t) => [
+    index("listings_search_idx").using("gin", t.searchVector),
+    index("listings_status_ends_idx").on(t.status, t.endsAt),
+    index("listings_category_idx").on(t.categoryId)
+]);
 
 export const listingImagesTable = pgTable("listing_images", (t) => ({
     id: t.varchar().primaryKey().notNull(),

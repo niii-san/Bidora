@@ -4,6 +4,14 @@ export type ListingRow = typeof pgSchema.listingsTable.$inferSelect;
 export type ListingImageRow =
     typeof pgSchema.listingImagesTable.$inferSelect;
 export type UserRow = typeof pgSchema.usersTable.$inferSelect;
+export type CategoryRow = typeof pgSchema.categoriesTable.$inferSelect;
+
+/** A listing joined with its seller and (optional) category. */
+export interface JoinedListingRow {
+    listing: ListingRow;
+    seller: UserRow;
+    category: CategoryRow | null;
+}
 
 export type ListingCondition = NonNullable<ListingRow["condition"]>;
 export type ListingStatus = ListingRow["status"];
@@ -97,6 +105,8 @@ export interface PublicListing {
     shippingCost: number | null;
     images: ListingImageView[];
     seller: SellerCard;
+    /** whether the viewer watches this listing; null when anonymous */
+    watched: boolean | null;
     createdAt: Date;
 }
 
@@ -112,7 +122,13 @@ export type ListingSort =
     | "newest"
     | "ending_soon"
     | "price_asc"
-    | "price_desc";
+    | "price_desc"
+    | "most_bids"
+    | "relevance";
+
+/** Publicly browsable auction states (never drafts / in-review / rejected). */
+export type BrowseStatus = "active" | "ended" | "sold";
+export const BROWSE_STATUSES: BrowseStatus[] = ["active", "ended", "sold"];
 
 export interface BrowseListingsQuery {
     page: number;
@@ -121,6 +137,8 @@ export interface BrowseListingsQuery {
     condition?: ListingCondition;
     minPrice?: number;
     maxPrice?: number;
+    location?: string;
+    statuses?: BrowseStatus[];
     search?: string;
     sort: ListingSort;
 }

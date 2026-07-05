@@ -14,9 +14,11 @@ const listingImageUpload = createImageUpload(
 
 export const listingsRouter = Router();
 
-listingsRouter.get("/", listingsController.browse);
+listingsRouter.get("/", optionalAuth, listingsController.browse);
 listingsRouter.get("/me", requireAuth, listingsController.getMine);
+listingsRouter.get("/rails", optionalAuth, listingsController.rails);
 listingsRouter.get("/:id", optionalAuth, listingsController.getOne);
+listingsRouter.get("/:id/similar", optionalAuth, listingsController.similar);
 
 listingsRouter.post("/", requireAuth, listingsController.create);
 listingsRouter.patch("/:id", requireAuth, listingsController.update);

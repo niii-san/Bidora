@@ -78,6 +78,13 @@
       "when": 1783275549576,
       "tag": "0010_oval_sentinels",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1783294690962,
+      "tag": "0011_bizarre_viper",
+      "breakpoints": true
     }
   ]
 }

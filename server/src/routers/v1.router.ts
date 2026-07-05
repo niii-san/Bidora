@@ -18,6 +18,10 @@ import {
 import { listingsRouter, listingsAdminRouter } from "../modules/listings";
 import { bidsRouter, bidsAdminRouter } from "../modules/bids";
 import { walletRouter, walletAdminRouter } from "../modules/wallet";
+import {
+    watchlistRouter,
+    listingWatchRouter
+} from "../modules/watchlist";
 
 export const v1Router = Router();
 
@@ -28,7 +32,9 @@ v1Router.use("/categories", categoriesRouter);
 v1Router.use("/settings", settingsRouter);
 v1Router.use("/bid-increments", bidIncrementsRouter);
 v1Router.use("/listings", bidsRouter);
+v1Router.use("/listings", listingWatchRouter);
 v1Router.use("/listings", listingsRouter);
+v1Router.use("/watchlist", watchlistRouter);
 v1Router.use("/wallet", walletRouter);
 
 // admin/moderator area — specific routers must be mounted before the

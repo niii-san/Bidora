@@ -4,11 +4,16 @@ import { ListingsRepository } from "./listings.repository";
 import { ListingsService } from "./listings.service";
 import { categoriesService } from "../categories/categories.composition";
 import { settingsService } from "../settings/settings.composition";
+// Own instance of the (stateless) watchlist repository for `watched`
+// annotation — a fresh `new` rather than importing watchlist.composition
+// keeps the two module compositions from importing each other.
+import { WatchlistRepository } from "../watchlist/watchlist.repository";
 
 export const listingsRepository = new ListingsRepository(pgdb, pgSchema);
 const listingsService = new ListingsService(
     listingsRepository,
     categoriesService,
-    settingsService
+    settingsService,
+    new WatchlistRepository(pgdb, pgSchema)
 );
 export const listingsController = new ListingsController(listingsService);

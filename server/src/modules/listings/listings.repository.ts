@@ -9,12 +9,15 @@ import {
     ilike,
     inArray,
     lte,
+    ne,
     or,
     sql
 } from "drizzle-orm";
 import { DrizzleDB, PgSchemaType } from "../../db";
 import {
     BrowseListingsQuery,
+    BrowseStatus,
+    JoinedListingRow,
     ListingInput,
     ListingRow,
     ListingStatus
@@ -160,14 +163,24 @@ export class ListingsRepository {
 
     // ---- queries ----
 
-    /** Public browse: active listings from non-suspended sellers. */
+    /**
+     * Public browse: publicly-visible listings from non-suspended sellers.
+     * Search uses the generated tsvector (GIN) with a title ILIKE fallback
+     * so prefix/substring queries still surface results; `relevance` sort
+     * ranks by ts_rank.
+     */
     async browseListings(query: BrowseListingsQuery) {
         const listings = this.schema.listingsTable;
         const users = this.schema.usersTable;
         const categories = this.schema.categoriesTable;
 
+        const statuses: BrowseStatus[] =
+            query.statuses && query.statuses.length > 0
+                ? query.statuses
+                : ["active"];
+
         const filters: (SQL | undefined)[] = [
-            eq(listings.status, "active"),
+            inArray(listings.status, statuses),
             eq(users.status, "active")
         ];
         if (query.categoryIds && query.categoryIds.length > 0) {
@@ -182,22 +195,39 @@ export class ListingsRepository {
         if (query.maxPrice !== undefined) {
             filters.push(lte(listings.currentPrice, query.maxPrice));
         }
+        if (query.location) {
+            filters.push(ilike(listings.location, `%${query.location}%`));
+        }
+
+        let rank: SQL<number> | null = null;
         if (query.search) {
+            // websearch_to_tsquery tolerates arbitrary user input safely
+            const tsquery = sql`websearch_to_tsquery('english', ${query.search})`;
+            rank = sql<number>`ts_rank(${listings.searchVector}, ${tsquery})`;
             filters.push(
                 or(
-                    ilike(listings.title, `%${query.search}%`),
-                    ilike(listings.description, `%${query.search}%`)
+                    sql`${listings.searchVector} @@ ${tsquery}`,
+                    ilike(listings.title, `%${query.search}%`)
                 )
             );
         }
         const filter = and(...filters);
 
-        const orderBy = {
-            newest: [desc(listings.startedAt)],
-            ending_soon: [asc(listings.endsAt)],
-            price_asc: [asc(listings.currentPrice)],
-            price_desc: [desc(listings.currentPrice)]
-        }[query.sort];
+        const orderBy =
+            query.sort === "relevance" && rank
+                ? [desc(rank), asc(listings.endsAt)]
+                : {
+                      newest: [desc(listings.startedAt)],
+                      ending_soon: [asc(listings.endsAt)],
+                      price_asc: [asc(listings.currentPrice)],
+                      price_desc: [desc(listings.currentPrice)],
+                      most_bids: [
+                          desc(listings.bidCount),
+                          asc(listings.endsAt)
+                      ],
+                      // no search term to rank against — fall back to newest
+                      relevance: [desc(listings.startedAt)]
+                  }[query.sort];
 
         const rows = await this.db
             .select({
@@ -220,6 +250,109 @@ export class ListingsRepository {
             .where(filter);
 
         return { rows, total };
+    }
+
+    /** Joined rows for the given ids (public statuses, active sellers). */
+    async getListingsByIds(ids: string[]): Promise<JoinedListingRow[]> {
+        if (ids.length === 0) return [];
+        const listings = this.schema.listingsTable;
+        const users = this.schema.usersTable;
+        const categories = this.schema.categoriesTable;
+
+        return this.db
+            .select({ listing: listings, seller: users, category: categories })
+            .from(listings)
+            .innerJoin(users, eq(listings.sellerId, users.id))
+            .leftJoin(categories, eq(listings.categoryId, categories.id))
+            .where(
+                and(
+                    inArray(listings.id, ids),
+                    inArray(listings.status, ["active", "ended", "sold"]),
+                    eq(users.status, "active")
+                )
+            );
+    }
+
+    /**
+     * "More like this": active listings in the same category within a
+     * comparable price band, closest price first.
+     */
+    async similarListings(
+        listing: ListingRow,
+        limit: number
+    ): Promise<JoinedListingRow[]> {
+        const listings = this.schema.listingsTable;
+        const users = this.schema.usersTable;
+        const categories = this.schema.categoriesTable;
+
+        const anchor = listing.currentPrice ?? listing.startingPrice ?? 0;
+        const filters: (SQL | undefined)[] = [
+            eq(listings.status, "active"),
+            eq(users.status, "active"),
+            ne(listings.id, listing.id)
+        ];
+        if (listing.categoryId) {
+            filters.push(eq(listings.categoryId, listing.categoryId));
+        }
+        if (anchor > 0) {
+            filters.push(gte(listings.currentPrice, Math.floor(anchor * 0.4)));
+            filters.push(lte(listings.currentPrice, Math.ceil(anchor * 2.5)));
+        }
+
+        return this.db
+            .select({ listing: listings, seller: users, category: categories })
+            .from(listings)
+            .innerJoin(users, eq(listings.sellerId, users.id))
+            .leftJoin(categories, eq(listings.categoryId, categories.id))
+            .where(and(...filters))
+            .orderBy(sql`abs(${listings.currentPrice} - ${anchor})`)
+            .limit(limit);
+    }
+
+    /** One homepage rail of active listings under a given ordering. */
+    private async rail(
+        orderBy: SQL[],
+        limit: number,
+        extra?: SQL
+    ): Promise<JoinedListingRow[]> {
+        const listings = this.schema.listingsTable;
+        const users = this.schema.usersTable;
+        const categories = this.schema.categoriesTable;
+
+        return this.db
+            .select({ listing: listings, seller: users, category: categories })
+            .from(listings)
+            .innerJoin(users, eq(listings.sellerId, users.id))
+            .leftJoin(categories, eq(listings.categoryId, categories.id))
+            .where(
+                and(
+                    eq(listings.status, "active"),
+                    eq(users.status, "active"),
+                    extra
+                )
+            )
+            .orderBy(...orderBy)
+            .limit(limit);
+    }
+
+    railEndingSoon(limit: number) {
+        const listings = this.schema.listingsTable;
+        return this.rail([asc(listings.endsAt)], limit);
+    }
+
+    /** Trending = live auctions with the most bids right now. */
+    railTrending(limit: number) {
+        const listings = this.schema.listingsTable;
+        return this.rail(
+            [desc(listings.bidCount), asc(listings.endsAt)],
+            limit,
+            gte(listings.bidCount, 1)
+        );
+    }
+
+    railNewest(limit: number) {
+        const listings = this.schema.listingsTable;
+        return this.rail([desc(listings.startedAt)], limit);
     }
 
     async getListingDetail(id: string) {

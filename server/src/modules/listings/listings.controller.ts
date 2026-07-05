@@ -4,6 +4,8 @@ import { ListingsService } from "./listings.service";
 import { AppRequirements, ErrorCodes } from "../../constants";
 import { ErrorDetail, Pagination } from "../../types";
 import {
+    BROWSE_STATUSES,
+    BrowseStatus,
     LISTING_CONDITIONS,
     LISTING_STATUSES,
     ListingCondition,
@@ -17,12 +19,24 @@ import {
 } from "./listings.types";
 
 const MAX_PAGE_SIZE = 60;
+const RAIL_LIMIT = 12;
+const SIMILAR_LIMIT = 8;
 const SORTS: ListingSort[] = [
     "newest",
     "ending_soon",
     "price_asc",
-    "price_desc"
+    "price_desc",
+    "most_bids",
+    "relevance"
 ];
+
+/** Resolves the `status` query param to the set of statuses to browse. */
+function parseBrowseStatuses(raw: unknown): BrowseStatus[] {
+    if (raw === "all") return BROWSE_STATUSES;
+    return BROWSE_STATUSES.includes(raw as BrowseStatus)
+        ? [raw as BrowseStatus]
+        : ["active"];
+}
 
 function buildPagination(
     page: number,
@@ -484,9 +498,17 @@ export class ListingsController {
             MAX_PAGE_SIZE,
             Math.max(1, parseInt(String(query.limit)) || 24)
         );
+
+        const search =
+            typeof query.q === "string" && query.q.trim()
+                ? query.q.trim()
+                : undefined;
+        // relevance is the natural default while searching; newest otherwise
         const sort = SORTS.includes(query.sort as ListingSort)
             ? (query.sort as ListingSort)
-            : "newest";
+            : search
+              ? "relevance"
+              : "newest";
 
         const condition = LISTING_CONDITIONS.includes(
             query.condition as ListingCondition
@@ -497,22 +519,27 @@ export class ListingsController {
         const minPrice = parseInt(String(query.minPrice));
         const maxPrice = parseInt(String(query.maxPrice));
 
-        const { listings, total } = await this.service.browseListings({
-            page,
-            limit,
-            sort,
-            condition,
-            minPrice: Number.isNaN(minPrice) ? undefined : minPrice,
-            maxPrice: Number.isNaN(maxPrice) ? undefined : maxPrice,
-            search:
-                typeof query.q === "string" && query.q.trim()
-                    ? query.q.trim()
-                    : undefined,
-            category:
-                typeof query.category === "string" && query.category
-                    ? query.category
-                    : undefined
-        });
+        const { listings, total } = await this.service.browseListings(
+            {
+                page,
+                limit,
+                sort,
+                condition,
+                statuses: parseBrowseStatuses(query.status),
+                minPrice: Number.isNaN(minPrice) ? undefined : minPrice,
+                maxPrice: Number.isNaN(maxPrice) ? undefined : maxPrice,
+                location:
+                    typeof query.location === "string" && query.location.trim()
+                        ? query.location.trim()
+                        : undefined,
+                search,
+                category:
+                    typeof query.category === "string" && query.category
+                        ? query.category
+                        : undefined
+            },
+            req.user ?? null
+        );
 
         return res
             .status(200)
@@ -525,6 +552,29 @@ export class ListingsController {
                     buildPagination(page, limit, total)
                 )
             );
+    });
+
+    similar = asyncHandler(async (req: Request, res: Response) => {
+        const listings = await this.service.similarListings(
+            String(req.params.id),
+            req.user ?? null,
+            SIMILAR_LIMIT
+        );
+        return res
+            .status(200)
+            .json(
+                new HttpSuccess(200, "Similar listings", { listings }, req.meta)
+            );
+    });
+
+    rails = asyncHandler(async (req: Request, res: Response) => {
+        const rails = await this.service.homepageRails(
+            req.user ?? null,
+            RAIL_LIMIT
+        );
+        return res
+            .status(200)
+            .json(new HttpSuccess(200, "Homepage rails", rails, req.meta));
     });
 
     getMine = asyncHandler(async (req: Request, res: Response) => {
