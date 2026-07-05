@@ -182,6 +182,46 @@ export interface Listing {
   rejectionReason?: string | null;
 }
 
+// ---- bids ----
+
+/** Public bid history entry — bidder identity is always masked. */
+export interface Bid {
+  id: string;
+  bidderAlias: string;
+  isYou: boolean;
+  amount: number;
+  isAuto: boolean;
+  createdAt: string;
+}
+
+/** The viewer-specific bidding state of a listing. */
+export interface BidContext {
+  listingId: string;
+  currentPrice: number | null;
+  bidCount: number;
+  endsAt: string | null;
+  /** null when the auction is not open for bids */
+  minNextBid: number | null;
+  hasReserve: boolean;
+  reserveMet: boolean | null;
+  isLeading: boolean;
+  myMaxAmount: number | null;
+}
+
+/** Staff bid view — real identity, private ceiling, retraction state. */
+export interface StaffBid {
+  id: string;
+  seq: number;
+  bidder: { id: string; fullName: string; emailAddress: string };
+  amount: number;
+  maxAmount: number | null;
+  isAuto: boolean;
+  status: "active" | "retracted";
+  retractedAt: string | null;
+  retractionReason: string | null;
+  createdAt: string;
+}
+
 export const CONDITION_LABELS: Record<ListingCondition, string> = {
   new: "New",
   like_new: "Like new",

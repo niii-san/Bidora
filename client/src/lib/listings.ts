@@ -1,6 +1,6 @@
 import "server-only";
 import { apiFetch, ApiPagination } from "./api";
-import { CategoryNode, Listing } from "./types";
+import { Bid, BidContext, CategoryNode, Listing } from "./types";
 
 export interface BrowseParams {
   q?: string;
@@ -33,6 +33,24 @@ export async function getListings(params: BrowseParams): Promise<{
 export async function getListing(id: string): Promise<Listing | null> {
   const res = await apiFetch<{ listing: Listing }>(`/listings/${id}`);
   return res.ok ? (res.data?.listing ?? null) : null;
+}
+
+export async function getBids(
+  id: string,
+  page = 1
+): Promise<{
+  bids: Bid[];
+  context: BidContext | null;
+  pagination: ApiPagination | null;
+}> {
+  const res = await apiFetch<{ bids: Bid[]; context: BidContext }>(
+    `/listings/${id}/bids?page=${page}&limit=20`
+  );
+  return {
+    bids: res.ok ? (res.data?.bids ?? []) : [],
+    context: res.ok ? (res.data?.context ?? null) : null,
+    pagination: res.pagination ?? null,
+  };
 }
 
 export async function getCategoryTree(): Promise<CategoryNode[]> {

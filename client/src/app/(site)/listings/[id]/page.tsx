@@ -8,10 +8,11 @@ import {
   ShieldCheck,
   Star,
   Timer,
+  Trophy,
   Truck,
   Zap,
 } from "lucide-react";
-import { getListing } from "@/lib/listings";
+import { getBids, getListing } from "@/lib/listings";
 import { getCurrentUser } from "@/lib/auth";
 import {
   CONDITION_LABELS,
@@ -24,6 +25,8 @@ import { mediaUrl } from "@/lib/media";
 import { formatDateTime } from "@/lib/format";
 import { ImageGallery } from "@/components/listings/image-gallery";
 import { Countdown } from "@/components/listings/countdown";
+import { BidPanel } from "@/components/listings/bid-panel";
+import { BidHistory } from "@/components/listings/bid-history";
 import { VerifiedBadge } from "@/components/verified-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -70,17 +73,28 @@ function shippingSummary(listing: Listing): string {
 
 export default async function ListingDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ bidsPage?: string }>;
 }) {
-  const { id } = await params;
-  const [listing, user] = await Promise.all([getListing(id), getCurrentUser()]);
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const bidsPage = Math.max(1, parseInt(query.bidsPage ?? "") || 1);
+  const [listing, user, bidData] = await Promise.all([
+    getListing(id),
+    getCurrentUser(),
+    getBids(id, bidsPage),
+  ]);
   if (!listing) notFound();
 
   const isOwner = user?.id === listing.seller.id;
+  const isStaff = user?.role === "admin" || user?.role === "moderator";
   const seller = listing.seller;
   const sellerAvatar = mediaUrl(seller.avatarUrl);
   const isLive = listing.status === "active";
+  const { bids, context, pagination } = bidData;
+  const wonByViewer =
+    listing.status === "sold" && context !== null && context.isLeading;
 
   return (
     <div className="grid gap-6">
@@ -99,6 +113,19 @@ export default async function ListingDetailPage({
         </Alert>
       )}
 
+      {wonByViewer && (
+        <Alert className="border-primary/30 text-primary">
+          <Trophy aria-hidden />
+          <AlertTitle>
+            You won this auction for {formatPrice(listing.currentPrice)} —
+            congratulations!
+          </AlertTitle>
+          <AlertDescription>
+            Contact the seller to arrange payment and delivery.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="grid content-start gap-6">
           <ImageGallery images={listing.images} title={listing.title} />
@@ -113,6 +140,24 @@ export default async function ListingDetailPage({
               </p>
             </CardContent>
           </Card>
+
+          <BidHistory
+            listingId={listing.id}
+            bids={bids}
+            pagination={pagination}
+          />
+
+          {isStaff && (
+            <p className="text-xs text-muted-foreground">
+              Staff:{" "}
+              <Link
+                href={`/admin/listings/${listing.id}/bids`}
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                view unmasked bid history
+              </Link>
+            </p>
+          )}
         </div>
 
         <div className="grid content-start gap-4">
@@ -142,7 +187,11 @@ export default async function ListingDetailPage({
               <div className="flex items-end justify-between gap-4">
                 <div>
                   <p className="text-sm text-muted-foreground">
-                    {listing.bidCount > 0 ? "Current bid" : "Starting bid"}
+                    {listing.status === "sold"
+                      ? "Sold for"
+                      : listing.bidCount > 0
+                        ? "Current bid"
+                        : "Starting bid"}
                   </p>
                   <p className="text-3xl font-semibold text-primary">
                     {formatPrice(listing.currentPrice)}
@@ -171,25 +220,38 @@ export default async function ListingDetailPage({
               )}
 
               {isLive ? (
-                <div className="grid gap-2">
-                  <Button size="lg" disabled className="h-11">
-                    <Gavel className="size-4" aria-hidden />
-                    Bidding opens soon
-                  </Button>
-                  {listing.buyNowPrice !== null && (
-                    <Button
-                      size="lg"
-                      variant="outline"
-                      disabled
-                      className="h-11"
-                    >
-                      <Zap className="size-4" aria-hidden />
-                      Buy now for {formatPrice(listing.buyNowPrice)}
+                <div className="grid gap-3">
+                  {!user ? (
+                    <Button size="lg" asChild className="h-11">
+                      <Link href="/login">
+                        <Gavel className="size-4" aria-hidden />
+                        Sign in to bid
+                      </Link>
                     </Button>
+                  ) : isOwner ? (
+                    <p className="text-center text-xs text-muted-foreground">
+                      This is your auction — sellers cannot bid on their own
+                      listings.
+                    </p>
+                  ) : context ? (
+                    <BidPanel listingId={listing.id} context={context} />
+                  ) : null}
+                  {listing.buyNowPrice !== null && (
+                    <div className="grid gap-1">
+                      <Button
+                        size="lg"
+                        variant="outline"
+                        disabled
+                        className="h-11"
+                      >
+                        <Zap className="size-4" aria-hidden />
+                        Buy now for {formatPrice(listing.buyNowPrice)}
+                      </Button>
+                      <p className="text-center text-xs text-muted-foreground">
+                        Buy-now checkout is coming soon.
+                      </p>
+                    </div>
                   )}
-                  <p className="text-center text-xs text-muted-foreground">
-                    Live bidding is launching shortly.
-                  </p>
                 </div>
               ) : (
                 <Badge variant="secondary" className="justify-center py-2">
