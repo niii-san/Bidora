@@ -20,6 +20,7 @@ import { LISTING_STATUS_LABELS, Listing } from "@/lib/types";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 const PUBLISHABLE = ["draft", "rejected"];
 const CANCELLABLE = ["scheduled", "active"];
@@ -122,36 +123,39 @@ export function PublishCard({ listing }: { listing: Listing }) {
         )}
 
         {canCancel && (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              if (!window.confirm("Cancel this auction?")) return;
-              startTransition(() => cancelListingAction(listing.id));
-            }}
-          >
-            <Ban className="size-4" aria-hidden />
-            Cancel auction
-          </Button>
+          <ConfirmDialog
+            title="Cancel this auction?"
+            description="The listing comes off the marketplace. You can't reopen a cancelled auction, but you can delete it afterwards."
+            confirmLabel="Cancel auction"
+            destructive
+            onConfirm={() =>
+              startTransition(() => cancelListingAction(listing.id))
+            }
+            trigger={
+              <Button variant="outline" disabled={busy}>
+                <Ban className="size-4" aria-hidden />
+                Cancel auction
+              </Button>
+            }
+          />
         )}
 
         {canDelete && (
-          <Button
-            variant="destructive"
-            disabled={busy}
-            onClick={() => {
-              if (
-                !window.confirm(
-                  "Delete this listing permanently? Its photos are removed too."
-                )
-              )
-                return;
-              startTransition(() => deleteListingAction(listing.id));
-            }}
-          >
-            <Trash2 className="size-4" aria-hidden />
-            Delete
-          </Button>
+          <ConfirmDialog
+            title="Delete this listing permanently?"
+            description="The listing and its photos are removed for good. This cannot be undone."
+            confirmLabel="Delete listing"
+            destructive
+            onConfirm={() =>
+              startTransition(() => deleteListingAction(listing.id))
+            }
+            trigger={
+              <Button variant="destructive" disabled={busy}>
+                <Trash2 className="size-4" aria-hidden />
+                Delete
+              </Button>
+            }
+          />
         )}
       </div>
     </div>

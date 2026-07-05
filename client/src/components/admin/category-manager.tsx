@@ -12,6 +12,7 @@ import { CategoryFlat } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { cn } from "@/lib/utils";
 
 const SELECT_CLASS =
@@ -201,19 +202,26 @@ export function CategoryManager({
                     <Eye className="size-3.5" aria-hidden />
                   )}
                 </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-8 text-destructive hover:text-destructive"
-                  disabled={isPending}
-                  onClick={() => {
-                    if (!window.confirm(`Delete "${category.name}"?`)) return;
-                    run(() => deleteCategoryAction(category.id));
-                  }}
-                  aria-label={`Delete ${category.name}`}
-                >
-                  <Trash2 className="size-3.5" aria-hidden />
-                </Button>
+                <ConfirmDialog
+                  title={`Delete "${category.name}"?`}
+                  description="The category must be empty (no listings, no subcategories). This cannot be undone."
+                  confirmLabel="Delete category"
+                  destructive
+                  onConfirm={() =>
+                    run(() => deleteCategoryAction(category.id))
+                  }
+                  trigger={
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-8 text-destructive hover:text-destructive"
+                      disabled={isPending}
+                      aria-label={`Delete ${category.name}`}
+                    >
+                      <Trash2 className="size-3.5" aria-hidden />
+                    </Button>
+                  }
+                />
               </div>
             )}
           </div>

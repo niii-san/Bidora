@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { Listing, StaffBid, formatPrice } from "@/lib/types";
-import { BidRetractButton } from "@/components/admin/bid-retract-button";
+import { BidRetractDialog } from "@/components/admin/bid-retract-dialog";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -137,7 +137,7 @@ export default async function AdminListingBidsPage({
                   {canRetract && (
                     <TableCell className="text-right">
                       {bid.status === "active" && !bid.isAuto && (
-                        <BidRetractButton
+                        <BidRetractDialog
                           listingId={listing.id}
                           bidId={bid.id}
                         />

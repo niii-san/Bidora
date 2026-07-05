@@ -123,7 +123,12 @@ export default async function AdminEscrowsPage({
                   </TableCell>
                   <TableCell>
                     {escrow.status === "held" ? (
-                      <EscrowActions escrowId={escrow.id} />
+                      <EscrowActions
+                        escrowId={escrow.id}
+                        amountLabel={formatPrice(escrow.amount)}
+                        sellerName={escrow.seller.fullName}
+                        buyerName={escrow.buyer.fullName}
+                      />
                     ) : (
                       <span className="text-xs text-muted-foreground">
                         {formatDateTime(escrow.resolvedAt)}

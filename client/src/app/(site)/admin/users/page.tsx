@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { AdminUser, formatPrice } from "@/lib/types";
 import { formatDateTime } from "@/lib/format";
 import { UserActions } from "@/components/admin/user-actions";
-import { BalanceAdjustButton } from "@/components/admin/balance-adjust-button";
+import { BalanceAdjustDialog } from "@/components/admin/balance-adjust-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -120,7 +120,10 @@ export default async function AdminUsersPage({
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
-                    <BalanceAdjustButton userId={account.id} />
+                    <BalanceAdjustDialog
+                      userId={account.id}
+                      userName={account.fullName}
+                    />
                     <UserActions
                       userId={account.id}
                       status={account.status}
