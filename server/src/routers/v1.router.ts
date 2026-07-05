@@ -17,6 +17,7 @@ import {
 } from "../modules/bid-increments";
 import { listingsRouter, listingsAdminRouter } from "../modules/listings";
 import { bidsRouter, bidsAdminRouter } from "../modules/bids";
+import { walletRouter, walletAdminRouter } from "../modules/wallet";
 
 export const v1Router = Router();
 
@@ -28,6 +29,7 @@ v1Router.use("/settings", settingsRouter);
 v1Router.use("/bid-increments", bidIncrementsRouter);
 v1Router.use("/listings", bidsRouter);
 v1Router.use("/listings", listingsRouter);
+v1Router.use("/wallet", walletRouter);
 
 // admin/moderator area — specific routers must be mounted before the
 // admin-only /admin router or its requireRole("admin") gate would run
@@ -38,4 +40,5 @@ v1Router.use("/admin/categories", categoriesAdminRouter);
 v1Router.use("/admin/settings", settingsAdminRouter);
 v1Router.use("/admin/bid-increments", bidIncrementsAdminRouter);
 v1Router.use("/admin", bidsAdminRouter);
+v1Router.use("/admin", walletAdminRouter);
 v1Router.use("/admin", adminRouter);

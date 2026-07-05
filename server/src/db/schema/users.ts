@@ -20,6 +20,9 @@ export const usersTable = pgTable("users", (t) => ({
     sellerVerifiedAt: t.timestamp("seller_verified_at"),
     bio: t.varchar("bio", { length: 500 }),
     location: t.varchar("location", { length: 120 }),
+    // wallet balance in whole NPR; the spendable amount is balance minus
+    // active wallet_holds — never let a debit take available below zero
+    balance: t.integer("balance").default(0).notNull(),
     // rating kept as sum+count so future reviews can update it atomically;
     // average is derived
     ratingSum: t.integer("rating_sum").default(0).notNull(),

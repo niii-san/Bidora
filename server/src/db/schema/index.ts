@@ -6,3 +6,4 @@ export * from "./bid-increment-tiers";
 export * from "./listings";
 export * from "./bids";
 export * from "./audit-logs";
+export * from "./wallet";

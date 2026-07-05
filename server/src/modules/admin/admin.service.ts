@@ -13,13 +13,15 @@ type UserRow = typeof pgSchema.usersTable.$inferSelect;
 export type AdminUserView = PublicUser & {
     suspendedAt: Date | null;
     suspensionReason: string | null;
+    balance: number;
 };
 
 function toAdminUserView(user: UserRow): AdminUserView {
     return {
         ...sanitizeUser(user),
         suspendedAt: user.suspendedAt,
-        suspensionReason: user.suspensionReason
+        suspensionReason: user.suspensionReason,
+        balance: user.balance
     };
 }
 

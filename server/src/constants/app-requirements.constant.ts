@@ -168,6 +168,23 @@ const AppRequirements = {
             }
         }
     },
+    wallet: {
+        adjustment: {
+            max: {
+                value: 100_000_000,
+                errorMessage: "Adjustment must be Rs 10,00,00,000 or less"
+            }
+        },
+        reason: {
+            length: {
+                max: {
+                    value: 500,
+                    errorMessage:
+                        "Reason too long, must be 500 characters or less"
+                }
+            }
+        }
+    },
     media: {
         image: {
             allowedMimeTypes: {

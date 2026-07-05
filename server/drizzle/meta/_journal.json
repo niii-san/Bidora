@@ -71,6 +71,13 @@
       "when": 1783215040018,
       "tag": "0009_stale_shatterstar",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1783275549576,
+      "tag": "0010_oval_sentinels",
+      "breakpoints": true
     }
   ]
 }

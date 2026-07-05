@@ -37,6 +37,12 @@ export const ErrorCodes = {
             statusCode: 400
         }
     },
+    wallet: {
+        insufficientBalance: {
+            code: "#wallet.insufficientBalance",
+            statusCode: 400
+        }
+    },
     resource: {
         notFound: {
             code: "#resource.notFound",
