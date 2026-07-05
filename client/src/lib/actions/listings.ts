@@ -20,9 +20,17 @@ function toFieldErrors(errors: ApiErrorDetail[]): Record<string, string> {
 }
 
 function failure(
-  res: { message: string; errors: ApiErrorDetail[] },
+  res: { message: string; errors: ApiErrorDetail[]; status?: number },
   values: Record<string, string>
 ): FormState {
+  if (res.status === 401) {
+    return {
+      formError:
+        "Your session has expired — sign in again in another tab, then submit once more. Your entries are preserved here.",
+      fieldErrors: {},
+      values,
+    };
+  }
   const fieldErrors = toFieldErrors(res.errors);
   return {
     formError: Object.keys(fieldErrors).length > 0 ? undefined : res.message,

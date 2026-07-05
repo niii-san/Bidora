@@ -26,6 +26,11 @@ export async function proxy(request: NextRequest) {
         pathname.startsWith(prefix)
     );
     const isAuthPage = AUTH_PAGES.includes(pathname);
+    // Server-action POSTs must never receive a redirect — the action
+    // transport can't follow one and renders an error page. Let the
+    // action run; its own API call fails with 401 and surfaces inline.
+    const isServerAction =
+        request.method === "POST" && request.headers.has("next-action");
 
     // Access token expired but the session may still be alive: refresh
     // silently so the user never sees a login screen mid-session.
@@ -37,11 +42,14 @@ export async function proxy(request: NextRequest) {
                 .map(parseSetCookie)
                 .filter((c): c is ParsedSetCookie => c !== null);
 
-            const response = isAuthPage
-                ? NextResponse.redirect(new URL("/dashboard", request.url))
-                : NextResponse.next({
-                      request: { headers: withFreshCookies(request, parsed) }
-                  });
+            const response =
+                isAuthPage && !isServerAction
+                    ? NextResponse.redirect(new URL("/dashboard", request.url))
+                    : NextResponse.next({
+                          request: {
+                              headers: withFreshCookies(request, parsed)
+                          }
+                      });
 
             for (const cookie of parsed) {
                 if (cookie.expired) response.cookies.delete(cookie.name);
@@ -56,17 +64,18 @@ export async function proxy(request: NextRequest) {
         }
 
         // Session is dead — clean up and (if needed) send to login
-        const response = isProtected
-            ? NextResponse.redirect(new URL("/login", request.url))
-            : NextResponse.next();
+        const response =
+            isProtected && !isServerAction
+                ? NextResponse.redirect(new URL("/login", request.url))
+                : NextResponse.next();
         for (const name of AUTH_COOKIE_NAMES) response.cookies.delete(name);
         return response;
     }
 
-    if (isProtected && !hasAccessToken) {
+    if (isProtected && !hasAccessToken && !isServerAction) {
         return NextResponse.redirect(new URL("/login", request.url));
     }
-    if (isAuthPage && hasAccessToken) {
+    if (isAuthPage && hasAccessToken && !isServerAction) {
         return NextResponse.redirect(new URL("/dashboard", request.url));
     }
     return NextResponse.next();
