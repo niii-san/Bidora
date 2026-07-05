@@ -55,6 +55,27 @@ Cross-cutting conventions:
 - **DB**: schema tables in `src/db/schema/`, re-exported via its `index.ts`; `src/db/index.ts` exports `pgdb`, `pgSchema`, `DrizzleDB`/`PgSchemaType`. IDs are app-generated UUIDs, not DB defaults.
 - Barrel `index.ts` files everywhere — import from the barrel (except the composition/circular case above) and re-export new files through it.
 
+## Marketplace domain (server)
+
+Modules: `auth`, `users` (profiles), `seller-verification` (KYC), `categories`, `settings`, `bid-increments`, `listings`, `admin` (user suspension). Key rules:
+
+- **RBAC**: `users.role` is `user | moderator | admin` (staff only — selling is a capability, not a role). The role claim rides in the access token; `requireRole(...)` gates routes, `optionalAuth` populates `req.user` on public routes. The `ADMIN_EMAIL` env account is promoted at startup/signup (`lib/bootstrap-admin.ts`).
+- **Suspension**: admin-only; revokes all sessions **and** writes a Redis denylist key (`lib/suspension.ts`) checked by `requireAuth`, so live access tokens die instantly. Public queries (browse, profiles, detail) filter out suspended sellers rather than mutating their listings.
+- **Selling requires verification**: users upload an ID image (stored under `storage/private/kyc`, never statically served — streamed via auth-gated route with `no-store`); admin/moderator approve → `users.seller_verified_at` badge.
+- **Uploads** (`lib/image-upload.ts`): multer memory → sharp re-encode to WebP (strips EXIF, kills polyglots, caps dimensions) → UUID filename in `storage/images/*` (public, served at `/static/images` with immutable caching). Path-traversal guard in `lib/storage.ts`. `STORAGE_DIR` env sets the root; dirs are created at startup.
+- **Listings**: integer NPR prices; hidden `reservePrice` (public responses only get `hasReserve`/`reserveMet`); statuses `draft → (pending_review → rejected?) → scheduled/active → ended|sold|cancelled`. Publish validates completeness (incl. ≥1 image) and honors the admin pre-moderation toggle. Edit lock: full edit until live; active with 0 bids = content only (schedule frozen); after first bid = description + adding images only. Delete only for never-live/cancelled. A 30s scheduler tick (`lib/listing-scheduler.ts`) activates due scheduled listings and ends expired ones.
+- **Bid increments**: admin-managed ladder (`resolveIncrement()` in `modules/bid-increments`) — strictly ascending bounds, single trailing catch-all (`upToAmount: null`).
+- **Seeding**: `lib/bootstrap-defaults.ts` idempotently seeds the settings row, default ladder and default category taxonomy on startup (only fills empty tables).
+- Staff routers are separate exports mounted under `/admin/*` in `v1.router.ts` — **specific `/admin/...` mounts must precede the admin-only `/admin` router**, whose `requireRole("admin")` would otherwise block moderators.
+- Migrations: the journal was baselined (DB originally created via `push`); always use `drizzle-kit generate` + `migrate` now.
+
+## Client structure
+
+- Route group `(site)` wraps everything except `/`, `/login`, `/signup` with the sticky `SiteHeader`. Pages: `/listings` (+`[id]`), `/sell` (+`[id]/edit`), `/my-listings`, `/users/[id]`, `/settings` (+`/verification`), `/dashboard`, `/admin/*` (role-gated layout; moderators see verifications + listing review only).
+- `lib/types.ts` holds all API entity types + label maps + `formatPrice` (Rs). `lib/api.ts` `apiFetch` handles JSON and FormData bodies and surfaces `pagination`. Server actions live per domain in `lib/actions/{auth,profile,listings,verification,admin}.ts`; shared `FormState` in `lib/form-state.ts`.
+- Images are served by Express; build URLs with `mediaUrl()` (`NEXT_PUBLIC_STATIC_URL`). Exception: private KYC docs go through the route handler at `/admin/verifications/[id]/document` so the browser never talks to the API.
+- `params`/`searchParams` are Promises in Next 16 — always `await` them.
+
 ## Auth design (both sides — keep these invariants)
 
 - Tokens are JWTs in **httpOnly cookies** (`accessToken` 15m, `refreshToken` 7d). They are never put in response bodies; API responses return only the sanitized user (`sanitizeUser` — never expose `password`, `loginAttempts`, `lastLoginAttemptAt`).
