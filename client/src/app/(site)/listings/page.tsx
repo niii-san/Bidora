@@ -28,6 +28,8 @@ export default async function BrowsePage({
     q: typeof raw.q === "string" ? raw.q : undefined,
     category: typeof raw.category === "string" ? raw.category : undefined,
     condition: typeof raw.condition === "string" ? raw.condition : undefined,
+    status: typeof raw.status === "string" ? raw.status : undefined,
+    location: typeof raw.location === "string" ? raw.location : undefined,
     sort: typeof raw.sort === "string" ? raw.sort : undefined,
     minPrice: typeof raw.minPrice === "string" ? raw.minPrice : undefined,
     maxPrice: typeof raw.maxPrice === "string" ? raw.maxPrice : undefined,
@@ -47,8 +49,8 @@ export default async function BrowsePage({
         </h1>
         <p className="mt-1 text-muted-foreground">
           {pagination
-            ? `${pagination.total} live listing${pagination.total === 1 ? "" : "s"}`
-            : "Live listings"}
+            ? `${pagination.total} listing${pagination.total === 1 ? "" : "s"} found`
+            : "Browse listings"}
         </p>
       </div>
 

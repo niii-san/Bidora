@@ -182,7 +182,18 @@ export type ListingStatus =
   | "cancelled";
 export type ShippingMethod = "pickup" | "courier" | "pickup_or_courier";
 export type ShippingPayer = "buyer" | "seller";
-export type ListingSort = "newest" | "ending_soon" | "price_asc" | "price_desc";
+export type ListingSort =
+  | "newest"
+  | "ending_soon"
+  | "price_asc"
+  | "price_desc"
+  | "most_bids"
+  | "relevance";
+
+export interface WatchState {
+  watched: boolean;
+  watcherCount: number;
+}
 
 export interface ListingImage {
   id: string;
@@ -226,6 +237,8 @@ export interface Listing {
   shippingCost: number | null;
   images: ListingImage[];
   seller: SellerCard;
+  /** whether the viewer watches this listing; null when anonymous */
+  watched: boolean | null;
   createdAt: string;
   // owner/staff-only fields
   reservePrice?: number | null;

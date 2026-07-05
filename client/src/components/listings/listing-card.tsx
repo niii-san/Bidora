@@ -5,6 +5,7 @@ import { mediaUrl } from "@/lib/media";
 import { timeLeft } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { WatchButton } from "@/components/listings/watch-button";
 
 export function ListingCard({ listing }: { listing: Listing }) {
   const cover = listing.images[0];
@@ -33,6 +34,12 @@ export function ListingCard({ listing }: { listing: Listing }) {
             >
               {CONDITION_LABELS[listing.condition]}
             </Badge>
+          )}
+          {listing.watched !== null && (
+            <WatchButton
+              listingId={listing.id}
+              initialWatched={listing.watched}
+            />
           )}
         </div>
 

@@ -12,7 +12,12 @@ import {
   Truck,
   Zap,
 } from "lucide-react";
-import { getBidders, getListing } from "@/lib/listings";
+import {
+  getBidders,
+  getListing,
+  getSimilarListings,
+  getWatchState,
+} from "@/lib/listings";
 import { getCurrentUser } from "@/lib/auth";
 import {
   CONDITION_LABELS,
@@ -27,6 +32,8 @@ import { ImageGallery } from "@/components/listings/image-gallery";
 import { Countdown } from "@/components/listings/countdown";
 import { BidPanel } from "@/components/listings/bid-panel";
 import { BidLeaderboard } from "@/components/listings/bid-leaderboard";
+import { ListingCard } from "@/components/listings/listing-card";
+import { WatchButton } from "@/components/listings/watch-button";
 import { VerifiedBadge } from "@/components/verified-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -77,10 +84,12 @@ export default async function ListingDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [listing, user, bidData] = await Promise.all([
+  const [listing, user, bidData, watchState, similar] = await Promise.all([
     getListing(id),
     getCurrentUser(),
     getBidders(id),
+    getWatchState(id),
+    getSimilarListings(id),
   ]);
   if (!listing) notFound();
 
@@ -253,6 +262,16 @@ export default async function ListingDetailPage({
                 </Badge>
               )}
 
+              {user && !isOwner && (
+                <WatchButton
+                  listingId={listing.id}
+                  initialWatched={watchState.watched}
+                  initialCount={watchState.watcherCount}
+                  variant="full"
+                  className="w-full"
+                />
+              )}
+
               {listing.antiSnipeWindowSecs !== null && (
                 <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                   <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -323,6 +342,19 @@ export default async function ListingDetailPage({
           </Card>
         </div>
       </div>
+
+      {similar.length > 0 && (
+        <section className="grid gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">
+            Similar items
+          </h2>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {similar.map((item) => (
+              <ListingCard key={item.id} listing={item} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

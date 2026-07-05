@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import Link from "next/link";
 import {
     Gavel,
+    Heart,
     LayoutDashboard,
     Loader2,
     LogOut,
@@ -90,6 +91,12 @@ export function UserMenu({ user }: { user: User }) {
                     <Link href="/sell">
                         <Gavel className="size-4" aria-hidden />
                         Sell an item
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href="/watchlist">
+                        <Heart className="size-4" aria-hidden />
+                        Watchlist
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>

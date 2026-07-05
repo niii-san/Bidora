@@ -1,5 +1,15 @@
 import Link from "next/link";
-import { ArrowRight, Gavel, ShieldCheck, Tag, Zap } from "lucide-react";
+import {
+  ArrowRight,
+  Flame,
+  Gavel,
+  Sparkles,
+  ShieldCheck,
+  Tag,
+  Timer,
+  Zap,
+} from "lucide-react";
+import { getHomepageRails } from "@/lib/listings";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -8,6 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Logo } from "@/components/logo";
+import { ListingRail } from "@/components/listings/listing-rail";
 
 const features = [
   {
@@ -30,7 +41,13 @@ const features = [
   },
 ] as const;
 
-export default function Home() {
+export default async function Home() {
+  const rails = await getHomepageRails();
+  const hasRails =
+    rails.endingSoon.length > 0 ||
+    rails.trending.length > 0 ||
+    rails.newest.length > 0;
+
   return (
     <div className="flex flex-1 flex-col bg-background">
       <header className="border-b">
@@ -78,6 +95,31 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        {hasRails && (
+          <section className="border-t">
+            <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-6">
+              <ListingRail
+                title="Ending soon"
+                icon={Timer}
+                href="/listings?sort=ending_soon"
+                listings={rails.endingSoon}
+              />
+              <ListingRail
+                title="Trending now"
+                icon={Flame}
+                href="/listings?sort=most_bids"
+                listings={rails.trending}
+              />
+              <ListingRail
+                title="New arrivals"
+                icon={Sparkles}
+                href="/listings?sort=newest"
+                listings={rails.newest}
+              />
+            </div>
+          </section>
+        )}
 
         <section className="border-t bg-muted/40">
           <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-16 sm:grid-cols-3 sm:px-6">
