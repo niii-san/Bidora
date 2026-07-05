@@ -337,30 +337,7 @@ export class ListingsRepository {
         return result.length;
     }
 
-    /** Ends active listings whose time is up — sold when a bid stands and
-     * the reserve (if any) was met, otherwise ended without a sale. */
-    async endDueListings(): Promise<number> {
-        const listings = this.schema.listingsTable;
-        const result = await this.db
-            .update(listings)
-            .set({
-                status: sql`case
-                    when ${listings.bidCount} > 0
-                        and ${listings.leadingBidderId} is not null
-                        and (${listings.reservePrice} is null
-                            or ${listings.currentPrice} >= ${listings.reservePrice})
-                    then 'sold'::listing_status
-                    else 'ended'::listing_status
-                end`,
-                updatedAt: new Date()
-            })
-            .where(
-                and(
-                    eq(listings.status, "active"),
-                    lte(listings.endsAt, new Date())
-                )
-            )
-            .returning({ id: listings.id });
-        return result.length;
-    }
+    // NOTE: ending/selling due listings lives in BidsService
+    // .finalizeDueListings() — selling must capture the winner's wallet
+    // hold into escrow, so it can't be a bare SQL update here.
 }

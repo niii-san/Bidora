@@ -12,6 +12,7 @@ import {
     BidIncrementsService,
     BidIncrementTier
 } from "../bid-increments/bid-increments.service";
+import { WalletService } from "../wallet/wallet.service";
 import {
     EngineState,
     applySubmission,
@@ -78,7 +79,8 @@ function isStaff(user: AuthUser): boolean {
 export class BidsService {
     constructor(
         private readonly repository: BidsRepository,
-        private readonly bidIncrementsService: BidIncrementsService
+        private readonly bidIncrementsService: BidIncrementsService,
+        private readonly walletService: WalletService
     ) {}
 
     /**
@@ -158,6 +160,16 @@ export class BidsService {
                 );
             }
 
+            // funds gate: the wallet must cover the full private max
+            // (locks the bidder's user row — always after the listing
+            // lock). The money is held only while leading.
+            await this.walletService.assertCanCover(
+                tx,
+                bidder.id,
+                maxAmount,
+                listingId
+            );
+
             const baseSeq = await this.repository.getNextSeq(listingId, tx);
             await this.repository.insertBids(
                 outcome.events.map((event, i) => ({
@@ -186,6 +198,17 @@ export class BidsService {
                 endsAt = new Date(
                     endsAt.getTime() +
                         listing.antiSnipeExtensionSecs * 1000
+                );
+            }
+
+            // the leader's max is locked; taking the lead replaces (and
+            // thereby releases) the previous leader's hold
+            if (outcome.state.leaderId === bidder.id) {
+                await this.walletService.setLeaderHold(
+                    tx,
+                    listingId,
+                    bidder.id,
+                    maxAmount
                 );
             }
 
@@ -339,12 +362,53 @@ export class BidsService {
                 tx
             );
 
-            const replayed = await this.replayAuction(
+            let replayed = await this.replayAuction(
                 listing,
                 actor.id,
                 tiers,
                 tx
             );
+            // funds-aware: leadership may fall to a bidder whose money
+            // was released and spent elsewhere since — void their bids
+            // and replay again until the leader can cover their max
+            while (replayed.leaderId !== null) {
+                const available = await this.walletService.availableFor(
+                    tx,
+                    replayed.leaderId,
+                    listing.id
+                );
+                if (available >= (replayed.leaderMax ?? 0)) break;
+                const submissions =
+                    await this.repository.listActiveSubmissions(
+                        listing.id,
+                        tx
+                    );
+                for (const submission of submissions) {
+                    if (submission.bidderId !== replayed.leaderId) continue;
+                    await this.repository.markBidRetracted(
+                        submission.id,
+                        actor.id,
+                        "Invalidated by a bid retraction — insufficient balance",
+                        tx
+                    );
+                }
+                replayed = await this.replayAuction(
+                    listing,
+                    actor.id,
+                    tiers,
+                    tx
+                );
+            }
+            if (replayed.leaderId !== null) {
+                await this.walletService.setLeaderHold(
+                    tx,
+                    listing.id,
+                    replayed.leaderId,
+                    replayed.leaderMax!
+                );
+            } else {
+                await this.walletService.releaseHold(tx, listing.id);
+            }
 
             await this.repository.insertAuditLog(
                 {
@@ -372,6 +436,69 @@ export class BidsService {
         });
 
         return this.getStaffHistory(listingId);
+    }
+
+    /**
+     * Auction clock: closes every due active listing in its own
+     * transaction under the listing row lock (so a racing bid or an
+     * anti-snipe extension is honored). Sold auctions capture the
+     * winner's payment into escrow; everything else just releases the
+     * leader's hold.
+     */
+    async finalizeDueListings(): Promise<{ sold: number; ended: number }> {
+        const dueIds = await this.repository.listDueActiveListingIds();
+        let sold = 0;
+        let ended = 0;
+
+        for (const listingId of dueIds) {
+            await this.repository.transaction(async (tx) => {
+                const listing = await this.repository.getListingForUpdate(
+                    listingId,
+                    tx
+                );
+                if (
+                    !listing ||
+                    listing.status !== "active" ||
+                    !listing.endsAt ||
+                    listing.endsAt.getTime() > Date.now()
+                ) {
+                    return;
+                }
+
+                const reserveMet =
+                    listing.reservePrice === null ||
+                    (listing.currentPrice ?? 0) >= listing.reservePrice;
+
+                if (
+                    listing.bidCount > 0 &&
+                    listing.leadingBidderId !== null &&
+                    listing.currentPrice !== null &&
+                    reserveMet
+                ) {
+                    await this.walletService.captureSale(tx, {
+                        listingId,
+                        buyerId: listing.leadingBidderId,
+                        sellerId: listing.sellerId,
+                        amount: listing.currentPrice
+                    });
+                    await this.repository.setListingStatus(
+                        listingId,
+                        "sold",
+                        tx
+                    );
+                    sold++;
+                } else {
+                    await this.walletService.releaseHold(tx, listingId);
+                    await this.repository.setListingStatus(
+                        listingId,
+                        "ended",
+                        tx
+                    );
+                    ended++;
+                }
+            });
+        }
+        return { sold, ended };
     }
 
     // ---- internals ----

@@ -135,4 +135,69 @@ export class WalletController {
                 )
             );
     });
+
+    // ---- escrows ----
+
+    listEscrows = asyncHandler(async (req: Request, res: Response) => {
+        const { page, limit } = pageParams(req);
+        const status = ["held", "released", "refunded"].includes(
+            String(req.query.status)
+        )
+            ? (String(req.query.status) as "held" | "released" | "refunded")
+            : undefined;
+
+        const { escrows, total } = await this.service.listEscrows(
+            status,
+            page,
+            limit
+        );
+
+        return res
+            .status(200)
+            .json(
+                new HttpSuccess(
+                    200,
+                    "Escrows",
+                    { escrows },
+                    req.meta,
+                    buildPagination(page, limit, total)
+                )
+            );
+    });
+
+    releaseEscrow = asyncHandler(async (req: Request, res: Response) => {
+        await this.service.resolveEscrow(
+            req.user!,
+            String(req.params.id),
+            "released"
+        );
+        return res
+            .status(200)
+            .json(
+                new HttpSuccess(
+                    200,
+                    "Escrow released to the seller",
+                    null,
+                    req.meta
+                )
+            );
+    });
+
+    refundEscrow = asyncHandler(async (req: Request, res: Response) => {
+        await this.service.resolveEscrow(
+            req.user!,
+            String(req.params.id),
+            "refunded"
+        );
+        return res
+            .status(200)
+            .json(
+                new HttpSuccess(
+                    200,
+                    "Escrow refunded to the buyer",
+                    null,
+                    req.meta
+                )
+            );
+    });
 }

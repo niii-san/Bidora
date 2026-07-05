@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm";
 import { DrizzleDB, PgSchemaType } from "../../db";
 import { BidRow, DbClient } from "./bids.types";
 
@@ -219,6 +219,35 @@ export class BidsRepository {
         await tx
             .update(this.schema.listingsTable)
             .set({ ...changes, updatedAt: new Date() })
+            .where(eq(this.schema.listingsTable.id, listingId));
+    }
+
+    // ---- finalization ----
+
+    async listDueActiveListingIds(): Promise<string[]> {
+        const listings = this.schema.listingsTable;
+        const rows = await this.db
+            .select({ id: listings.id })
+            .from(listings)
+            .where(
+                and(
+                    eq(listings.status, "active"),
+                    // parameterized Date — SQL now() would compare in the
+                    // DB server's timezone against these UTC-wall columns
+                    lte(listings.endsAt, new Date())
+                )
+            );
+        return rows.map((row) => row.id);
+    }
+
+    async setListingStatus(
+        listingId: string,
+        status: "sold" | "ended",
+        tx: DbClient
+    ) {
+        await tx
+            .update(this.schema.listingsTable)
+            .set({ status, updatedAt: new Date() })
             .where(eq(this.schema.listingsTable.id, listingId));
     }
 

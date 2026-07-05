@@ -1,6 +1,9 @@
 import { v4 } from "uuid";
 import { WalletRepository } from "./wallet.repository";
 import {
+    DbClient,
+    EscrowRow,
+    EscrowView,
     WalletSummary,
     WalletTransactionRow,
     WalletTransactionView
@@ -120,6 +123,226 @@ export class WalletService {
             );
 
             return { balance, held, available: balance - held };
+        });
+    }
+
+    // ---- bid-engine primitives ----
+    // All run inside the caller's transaction, which must already hold
+    // the listing row lock; these take the user row lock second — keep
+    // that order everywhere or transactions can deadlock.
+
+    /** Spendable amount, counting the caller's own hold on this listing
+     * as available (raising your own bid re-uses the locked money). */
+    async availableFor(
+        tx: DbClient,
+        userId: string,
+        listingId: string
+    ): Promise<number> {
+        const user = await this.repository.getUserForUpdate(userId, tx);
+        if (!user) return 0;
+        const held = await this.repository.getHeldSum(userId, tx);
+        const own = await this.repository.getHoldByListing(listingId, tx);
+        return (
+            user.balance -
+            held +
+            (own?.userId === userId ? own.amount : 0)
+        );
+    }
+
+    async assertCanCover(
+        tx: DbClient,
+        userId: string,
+        amount: number,
+        listingId: string
+    ): Promise<void> {
+        const available = await this.availableFor(tx, userId, listingId);
+        if (available < amount) {
+            throw insufficientBalanceError(available, amount);
+        }
+    }
+
+    /** Locks the leader's max on a listing — replaces any previous
+     * leader's hold (their money is released by the same row swap). */
+    async setLeaderHold(
+        tx: DbClient,
+        listingId: string,
+        userId: string,
+        amount: number
+    ): Promise<void> {
+        await this.repository.upsertHold(
+            { id: v4(), listingId, userId, amount },
+            tx
+        );
+    }
+
+    async releaseHold(tx: DbClient, listingId: string): Promise<void> {
+        await this.repository.deleteHoldByListing(listingId, tx);
+    }
+
+    /** Auction sold: captures the final price from the winner's hold
+     * into a platform escrow; the rest of the hold is released. */
+    async captureSale(
+        tx: DbClient,
+        sale: {
+            listingId: string;
+            buyerId: string;
+            sellerId: string;
+            amount: number;
+        }
+    ): Promise<void> {
+        const buyer = await this.repository.getUserForUpdate(
+            sale.buyerId,
+            tx
+        );
+        if (!buyer) throw userNotFoundError();
+
+        await this.repository.deleteHoldByListing(sale.listingId, tx);
+        const balance = buyer.balance - sale.amount;
+        await this.repository.setBalance(sale.buyerId, balance, tx);
+        await this.repository.insertTransaction(
+            {
+                id: v4(),
+                userId: sale.buyerId,
+                type: "bid_capture",
+                amount: sale.amount,
+                balanceAfter: balance,
+                note: "Auction won — payment held in escrow",
+                listingId: sale.listingId
+            },
+            tx
+        );
+        await this.repository.insertEscrow(
+            {
+                id: v4(),
+                listingId: sale.listingId,
+                buyerId: sale.buyerId,
+                sellerId: sale.sellerId,
+                amount: sale.amount
+            },
+            tx
+        );
+    }
+
+    // ---- escrow administration ----
+
+    async listEscrows(
+        status: EscrowRow["status"] | undefined,
+        page: number,
+        limit: number
+    ): Promise<{ escrows: EscrowView[]; total: number }> {
+        const { rows, total } = await this.repository.listEscrows(
+            status,
+            page,
+            limit
+        );
+        return {
+            escrows: rows.map((row) => ({
+                id: row.escrow.id,
+                amount: row.escrow.amount,
+                status: row.escrow.status,
+                listing: {
+                    id: row.escrow.listingId,
+                    title: row.listingTitle
+                },
+                buyer: {
+                    id: row.escrow.buyerId,
+                    fullName: row.buyerName,
+                    emailAddress: row.buyerEmail
+                },
+                seller: {
+                    id: row.escrow.sellerId,
+                    fullName: row.sellerName,
+                    emailAddress: row.sellerEmail
+                },
+                resolvedAt: row.escrow.resolvedAt,
+                createdAt: row.escrow.createdAt
+            })),
+            total
+        };
+    }
+
+    /** Admin decision: release the escrow to the seller (delivered) or
+     * refund the buyer (deal fell through). Audited. */
+    async resolveEscrow(
+        actor: AuthUser,
+        escrowId: string,
+        decision: "released" | "refunded"
+    ): Promise<void> {
+        await this.repository.transaction(async (tx) => {
+            const escrow = await this.repository.getEscrowForUpdate(
+                escrowId,
+                tx
+            );
+            if (!escrow) {
+                throw new HttpError(
+                    404,
+                    ErrorCodes.resource.notFound.code,
+                    "Escrow not found",
+                    []
+                );
+            }
+            if (escrow.status !== "held") {
+                throw new HttpError(
+                    409,
+                    ErrorCodes.resource.alreadyExists.code,
+                    `This escrow was already ${escrow.status}`,
+                    []
+                );
+            }
+
+            const recipientId =
+                decision === "released" ? escrow.sellerId : escrow.buyerId;
+            const recipient = await this.repository.getUserForUpdate(
+                recipientId,
+                tx
+            );
+            if (!recipient) throw userNotFoundError();
+
+            const balance = recipient.balance + escrow.amount;
+            await this.repository.setBalance(recipientId, balance, tx);
+            await this.repository.insertTransaction(
+                {
+                    id: v4(),
+                    userId: recipientId,
+                    type:
+                        decision === "released"
+                            ? "escrow_release"
+                            : "escrow_refund",
+                    amount: escrow.amount,
+                    balanceAfter: balance,
+                    note:
+                        decision === "released"
+                            ? "Sale settled — escrow released"
+                            : "Sale refunded from escrow",
+                    listingId: escrow.listingId,
+                    actorId: actor.id
+                },
+                tx
+            );
+            await this.repository.resolveEscrow(
+                escrowId,
+                decision,
+                actor.id,
+                tx
+            );
+            await this.repository.insertAuditLog(
+                {
+                    id: v4(),
+                    actorId: actor.id,
+                    action:
+                        decision === "released"
+                            ? "escrow.release"
+                            : "escrow.refund",
+                    targetType: "escrow",
+                    targetId: escrowId,
+                    details: {
+                        listingId: escrow.listingId,
+                        amount: escrow.amount,
+                        recipientId
+                    }
+                },
+                tx
+            );
         });
     }
 }

@@ -10,3 +10,6 @@ export const walletAdminRouter = Router();
 walletAdminRouter.use(requireAuth, requireRole("admin"));
 walletAdminRouter.get("/users/:id/wallet", walletController.adminWallet);
 walletAdminRouter.post("/users/:id/balance", walletController.adjust);
+walletAdminRouter.get("/escrows", walletController.listEscrows);
+walletAdminRouter.post("/escrows/:id/release", walletController.releaseEscrow);
+walletAdminRouter.post("/escrows/:id/refund", walletController.refundEscrow);
