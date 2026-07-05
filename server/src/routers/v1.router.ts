@@ -16,6 +16,7 @@ import {
     bidIncrementsAdminRouter
 } from "../modules/bid-increments";
 import { listingsRouter, listingsAdminRouter } from "../modules/listings";
+import { bidsRouter, bidsAdminRouter } from "../modules/bids";
 
 export const v1Router = Router();
 
@@ -25,6 +26,7 @@ v1Router.use("/seller-verification", sellerVerificationRouter);
 v1Router.use("/categories", categoriesRouter);
 v1Router.use("/settings", settingsRouter);
 v1Router.use("/bid-increments", bidIncrementsRouter);
+v1Router.use("/listings", bidsRouter);
 v1Router.use("/listings", listingsRouter);
 
 // admin/moderator area — specific routers must be mounted before the
@@ -35,4 +37,5 @@ v1Router.use("/admin/listings", listingsAdminRouter);
 v1Router.use("/admin/categories", categoriesAdminRouter);
 v1Router.use("/admin/settings", settingsAdminRouter);
 v1Router.use("/admin/bid-increments", bidIncrementsAdminRouter);
+v1Router.use("/admin", bidsAdminRouter);
 v1Router.use("/admin", adminRouter);

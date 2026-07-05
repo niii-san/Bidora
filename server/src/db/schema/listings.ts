@@ -54,6 +54,10 @@ export const listingsTable = pgTable("listings", (t) => ({
     // set to startingPrice at activation, updated as bids come in
     currentPrice: t.integer("current_price"),
     bidCount: t.integer("bid_count").default(0).notNull(),
+    // denormalized proxy-engine leader; the winner once the listing sells
+    leadingBidderId: t
+        .varchar("leading_bidder_id")
+        .references(() => usersTable.id),
 
     status: listingStatusEnum("status").default("draft").notNull(),
     rejectionReason: t.varchar("rejection_reason", { length: 500 }),

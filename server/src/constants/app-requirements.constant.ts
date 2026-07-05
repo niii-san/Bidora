@@ -151,6 +151,23 @@ const AppRequirements = {
             }
         }
     },
+    bid: {
+        amount: {
+            max: {
+                value: 100_000_000,
+                errorMessage: "Bid must be Rs 10,00,00,000 or less"
+            }
+        },
+        retractionReason: {
+            length: {
+                max: {
+                    value: 500,
+                    errorMessage:
+                        "Reason too long, must be 500 characters or less"
+                }
+            }
+        }
+    },
     media: {
         image: {
             allowedMimeTypes: {

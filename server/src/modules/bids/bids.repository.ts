@@ -1,0 +1,240 @@
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { DrizzleDB, PgSchemaType } from "../../db";
+import { BidRow, DbClient } from "./bids.types";
+
+export class BidsRepository {
+    constructor(
+        private readonly db: DrizzleDB,
+        private readonly schema: PgSchemaType
+    ) {}
+
+    /** All bid mutations run inside one of these — the listing row lock
+     * taken by getListingForUpdate serializes an auction's bids. */
+    transaction<T>(fn: (tx: DbClient) => Promise<T>): Promise<T> {
+        return this.db.transaction(fn);
+    }
+
+    async getListingForUpdate(listingId: string, tx: DbClient) {
+        const [listing] = await tx
+            .select()
+            .from(this.schema.listingsTable)
+            .where(eq(this.schema.listingsTable.id, listingId))
+            .limit(1)
+            .for("update");
+        return listing ?? null;
+    }
+
+    async getListingById(listingId: string) {
+        const [listing] = await this.db
+            .select()
+            .from(this.schema.listingsTable)
+            .where(eq(this.schema.listingsTable.id, listingId))
+            .limit(1);
+        return listing ?? null;
+    }
+
+    async getUserById(userId: string, client: DbClient = this.db) {
+        const [user] = await client
+            .select()
+            .from(this.schema.usersTable)
+            .where(eq(this.schema.usersTable.id, userId))
+            .limit(1);
+        return user ?? null;
+    }
+
+    // ---- bids ----
+
+    async getBidById(bidId: string, client: DbClient = this.db) {
+        const [bid] = await client
+            .select()
+            .from(this.schema.bidsTable)
+            .where(eq(this.schema.bidsTable.id, bidId))
+            .limit(1);
+        return bid ?? null;
+    }
+
+    /** The bidder's private proxy ceiling on a listing (their highest
+     * active submission), or null if they have none. */
+    async getEffectiveMax(
+        listingId: string,
+        bidderId: string,
+        client: DbClient = this.db
+    ): Promise<number | null> {
+        const bids = this.schema.bidsTable;
+        const [row] = await client
+            .select({ value: sql<number | null>`max(${bids.maxAmount})` })
+            .from(bids)
+            .where(
+                and(
+                    eq(bids.listingId, listingId),
+                    eq(bids.bidderId, bidderId),
+                    eq(bids.status, "active"),
+                    eq(bids.isAuto, false)
+                )
+            );
+        return row?.value === null || row?.value === undefined
+            ? null
+            : Number(row.value);
+    }
+
+    async getNextSeq(
+        listingId: string,
+        client: DbClient = this.db
+    ): Promise<number> {
+        const bids = this.schema.bidsTable;
+        const [row] = await client
+            .select({ value: sql<number>`coalesce(max(${bids.seq}), 0)` })
+            .from(bids)
+            .where(eq(bids.listingId, listingId));
+        return Number(row?.value ?? 0) + 1;
+    }
+
+    async insertBids(
+        rows: {
+            id: string;
+            listingId: string;
+            bidderId: string;
+            seq: number;
+            amount: number;
+            maxAmount: number | null;
+            isAuto: boolean;
+            createdAt: Date;
+        }[],
+        client: DbClient = this.db
+    ) {
+        if (rows.length === 0) return;
+        await client.insert(this.schema.bidsTable).values(rows);
+    }
+
+    /** Public history: active rows only, newest event first. */
+    async listActiveBids(listingId: string, page: number, limit: number) {
+        const bids = this.schema.bidsTable;
+        const filter = and(
+            eq(bids.listingId, listingId),
+            eq(bids.status, "active")
+        );
+
+        const rows = await this.db
+            .select()
+            .from(bids)
+            .where(filter)
+            .orderBy(desc(bids.seq))
+            .limit(limit)
+            .offset((page - 1) * limit);
+
+        const [{ total }] = await this.db
+            .select({ total: count() })
+            .from(bids)
+            .where(filter);
+
+        return { rows, total };
+    }
+
+    /** Staff history: every row (incl. retracted) with the real bidder. */
+    async listAllBidsWithBidders(listingId: string) {
+        const bids = this.schema.bidsTable;
+        const users = this.schema.usersTable;
+        return this.db
+            .select({ bid: bids, bidder: users })
+            .from(bids)
+            .innerJoin(users, eq(bids.bidderId, users.id))
+            .where(eq(bids.listingId, listingId))
+            .orderBy(desc(bids.createdAt), desc(bids.seq));
+    }
+
+    /** User-placed submissions still standing, in auction order — the
+     * replay input after a retraction. */
+    async listActiveSubmissions(
+        listingId: string,
+        tx: DbClient
+    ): Promise<BidRow[]> {
+        const bids = this.schema.bidsTable;
+        return tx
+            .select()
+            .from(bids)
+            .where(
+                and(
+                    eq(bids.listingId, listingId),
+                    eq(bids.status, "active"),
+                    eq(bids.isAuto, false)
+                )
+            )
+            .orderBy(asc(bids.seq));
+    }
+
+    async markBidRetracted(
+        bidId: string,
+        retractedBy: string,
+        reason: string,
+        tx: DbClient
+    ) {
+        await tx
+            .update(this.schema.bidsTable)
+            .set({
+                status: "retracted",
+                retractedAt: new Date(),
+                retractedBy,
+                retractionReason: reason
+            })
+            .where(eq(this.schema.bidsTable.id, bidId));
+    }
+
+    /** Auto rows are derived state — the replay deletes and regenerates
+     * them. */
+    async deleteActiveAutoBids(listingId: string, tx: DbClient) {
+        const bids = this.schema.bidsTable;
+        await tx
+            .delete(bids)
+            .where(
+                and(
+                    eq(bids.listingId, listingId),
+                    eq(bids.status, "active"),
+                    eq(bids.isAuto, true)
+                )
+            );
+    }
+
+    async updateBidPosition(
+        bidId: string,
+        amount: number,
+        seq: number,
+        tx: DbClient
+    ) {
+        await tx
+            .update(this.schema.bidsTable)
+            .set({ amount, seq })
+            .where(eq(this.schema.bidsTable.id, bidId));
+    }
+
+    async updateListingAuctionState(
+        listingId: string,
+        changes: {
+            currentPrice: number;
+            bidCount: number;
+            leadingBidderId: string | null;
+            endsAt?: Date | null;
+        },
+        tx: DbClient
+    ) {
+        await tx
+            .update(this.schema.listingsTable)
+            .set({ ...changes, updatedAt: new Date() })
+            .where(eq(this.schema.listingsTable.id, listingId));
+    }
+
+    // ---- audit ----
+
+    async insertAuditLog(
+        row: {
+            id: string;
+            actorId: string;
+            action: string;
+            targetType: string;
+            targetId: string;
+            details: Record<string, unknown>;
+        },
+        client: DbClient = this.db
+    ) {
+        await client.insert(this.schema.auditLogsTable).values(row);
+    }
+}

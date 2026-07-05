@@ -64,6 +64,13 @@
       "when": 1783198081209,
       "tag": "0008_marvelous_rattler",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1783215040018,
+      "tag": "0009_stale_shatterstar",
+      "breakpoints": true
     }
   ]
 }
