@@ -23,6 +23,20 @@ import { ErrorCodes } from "../../constants";
 import { AuthUser, ErrorDetail } from "../../types";
 // concrete import — the config barrel would be circular here
 import { ENV } from "../../config/env";
+import {
+    AuctionBidTick,
+    RtLeaderboardEntry,
+    realtime,
+    storeLeaderboard
+} from "../../lib/realtime";
+
+// how many masked leaderboard rows each live broadcast carries
+const REALTIME_TOP_N = 20;
+
+type FinalizeResult =
+    | { kind: "noop" }
+    | { kind: "sold"; winnerId: string; price: number }
+    | { kind: "ended"; price: number | null };
 
 type ListingRow = NonNullable<
     Awaited<ReturnType<BidsRepository["getListingById"]>>
@@ -96,12 +110,20 @@ export class BidsService {
     ): Promise<BidContext> {
         const tiers = await this.bidIncrementsService.listTiers();
 
-        return this.repository.transaction(async (tx) => {
+        let broadcast: {
+            tick: AuctionBidTick;
+            outbidUserId?: string;
+        } | null = null;
+
+        const context = await this.repository.transaction(async (tx) => {
             const listing = await this.repository.getListingForUpdate(
                 listingId,
                 tx
             );
             if (!listing) throw notFoundError();
+
+            // captured before the bid moves it, to notify a dethroned leader
+            const previousLeaderId = listing.leadingBidderId;
 
             const seller = await this.repository.getUserById(
                 listing.sellerId,
@@ -232,6 +254,23 @@ export class BidsService {
                 tx,
                 bidder.id
             );
+
+            broadcast = {
+                tick: {
+                    listingId,
+                    bidderAlias: bidderAliasFor(listingId, bidder.id),
+                    amount: outcome.state.currentPrice,
+                    isAuto: false,
+                    at: now.toISOString()
+                },
+                outbidUserId:
+                    outcome.leaderChanged &&
+                    previousLeaderId !== null &&
+                    previousLeaderId !== outcome.state.leaderId
+                        ? previousLeaderId
+                        : undefined
+            };
+
             return this.buildContext(
                 { ...listing, ...outcome.state, bidCount, endsAt },
                 outcome.state,
@@ -242,6 +281,10 @@ export class BidsService {
                 tiers
             );
         });
+
+        // post-commit so a realtime hiccup can't roll back a real bid
+        if (broadcast) await this.broadcastAuction(listingId, broadcast);
+        return context;
     }
 
     /**
@@ -269,36 +312,11 @@ export class BidsService {
         if (!publiclyVisible && !privileged) throw notFoundError();
 
         const rows = await this.repository.listActiveBids(listingId);
-        const byBidder = new Map<
-            string,
-            { amount: number; lastBidAt: Date }
-        >();
-        for (const row of rows) {
-            const entry = byBidder.get(row.bidderId);
-            byBidder.set(row.bidderId, {
-                amount: Math.max(entry?.amount ?? 0, row.amount),
-                // user-placed bids mark activity; auto-raises don't
-                lastBidAt:
-                    row.isAuto && entry
-                        ? entry.lastBidAt
-                        : row.createdAt
-            });
-        }
-
-        const allBidders: LeaderboardEntry[] = [...byBidder.entries()]
-            .map(([bidderId, entry]) => ({
-                bidderAlias: bidderAliasFor(listingId, bidderId),
-                isYou: viewer?.id === bidderId,
-                amount: entry.amount,
-                isLeading: listing.leadingBidderId === bidderId,
-                lastBidAt: entry.lastBidAt
-            }))
-            .sort(
-                (a, b) =>
-                    Number(b.isLeading) - Number(a.isLeading) ||
-                    b.amount - a.amount ||
-                    a.lastBidAt.getTime() - b.lastBidAt.getTime()
-            );
+        const allBidders = this.buildLeaderboardEntries(
+            listing,
+            rows,
+            viewer?.id ?? null
+        );
         const bidders = allBidders.slice((page - 1) * limit, page * limit);
 
         const tiers = await this.bidIncrementsService.listTiers();
@@ -314,12 +332,91 @@ export class BidsService {
             state,
             viewer?.id ?? null,
             myMax,
-            byBidder.size,
+            allBidders.length,
             myAvailable,
             tiers
         );
 
         return { bidders, total: allBidders.length, context };
+    }
+
+    /** One masked entry per standing bidder, leader first then by amount. */
+    private buildLeaderboardEntries(
+        listing: ListingRow,
+        rows: BidRow[],
+        viewerId: string | null
+    ): LeaderboardEntry[] {
+        const byBidder = new Map<
+            string,
+            { amount: number; lastBidAt: Date }
+        >();
+        for (const row of rows) {
+            const entry = byBidder.get(row.bidderId);
+            byBidder.set(row.bidderId, {
+                amount: Math.max(entry?.amount ?? 0, row.amount),
+                // user-placed bids mark activity; auto-raises don't
+                lastBidAt:
+                    row.isAuto && entry ? entry.lastBidAt : row.createdAt
+            });
+        }
+
+        return [...byBidder.entries()]
+            .map(([bidderId, entry]) => ({
+                bidderAlias: bidderAliasFor(listing.id, bidderId),
+                isYou: viewerId === bidderId,
+                amount: entry.amount,
+                isLeading: listing.leadingBidderId === bidderId,
+                lastBidAt: entry.lastBidAt
+            }))
+            .sort(
+                (a, b) =>
+                    Number(b.isLeading) - Number(a.isLeading) ||
+                    b.amount - a.amount ||
+                    a.lastBidAt.getTime() - b.lastBidAt.getTime()
+            );
+    }
+
+    /**
+     * Rebuilds the masked leaderboard, refreshes the Redis sorted set that
+     * backs it, and broadcasts the new auction state to the listing's room.
+     * Best-effort: a realtime failure must never break a bid.
+     */
+    private async broadcastAuction(
+        listingId: string,
+        extras?: { tick?: AuctionBidTick; outbidUserId?: string }
+    ): Promise<void> {
+        try {
+            const listing = await this.repository.getListingById(listingId);
+            if (!listing) return;
+
+            const rows = await this.repository.listActiveBids(listingId);
+            const entries = this.buildLeaderboardEntries(listing, rows, null);
+            const rtEntries: RtLeaderboardEntry[] = entries.map((entry) => ({
+                bidderAlias: entry.bidderAlias,
+                amount: entry.amount,
+                isLeading: entry.isLeading,
+                lastBidAt: entry.lastBidAt.toISOString()
+            }));
+            await storeLeaderboard(listingId, rtEntries);
+
+            realtime.emitAuctionUpdate({
+                listingId,
+                currentPrice: listing.currentPrice,
+                bidCount: listing.bidCount,
+                bidderCount: entries.length,
+                endsAt: listing.endsAt ? listing.endsAt.toISOString() : null,
+                leaderboard: rtEntries.slice(0, REALTIME_TOP_N),
+                serverNow: Date.now()
+            });
+            if (extras?.tick) realtime.emitBidTick(extras.tick);
+            if (extras?.outbidUserId) {
+                realtime.notifyUser(extras.outbidUserId, "you:outbid", {
+                    listingId
+                });
+            }
+        } catch (error) {
+            console.error("Realtime auction broadcast failed", error);
+        }
     }
 
     // ---- staff ----
@@ -369,6 +466,7 @@ export class BidsService {
         reason: string
     ): Promise<void> {
         const tiers = await this.bidIncrementsService.listTiers();
+        let affectedListingId: string | null = null;
 
         await this.repository.transaction(async (tx) => {
             const bid = await this.repository.getBidById(bidId, tx);
@@ -388,6 +486,7 @@ export class BidsService {
             if (!listing || listing.startingPrice === null) {
                 throw notFoundError();
             }
+            affectedListingId = listing.id;
             if (bid.status !== "active") {
                 throw conflictError("This bid is already retracted");
             }
@@ -478,8 +577,10 @@ export class BidsService {
                 },
                 tx
             );
-
         });
+
+        // the replay rewrote the visible history — push the new state
+        if (affectedListingId) await this.broadcastAuction(affectedListingId);
     }
 
     /**
@@ -495,52 +596,84 @@ export class BidsService {
         let ended = 0;
 
         for (const listingId of dueIds) {
-            await this.repository.transaction(async (tx) => {
-                const listing = await this.repository.getListingForUpdate(
-                    listingId,
-                    tx
-                );
-                if (
-                    !listing ||
-                    listing.status !== "active" ||
-                    !listing.endsAt ||
-                    listing.endsAt.getTime() > Date.now()
-                ) {
-                    return;
-                }
-
-                const reserveMet =
-                    listing.reservePrice === null ||
-                    (listing.currentPrice ?? 0) >= listing.reservePrice;
-
-                if (
-                    listing.bidCount > 0 &&
-                    listing.leadingBidderId !== null &&
-                    listing.currentPrice !== null &&
-                    reserveMet
-                ) {
-                    await this.walletService.captureSale(tx, {
+            const result = await this.repository.transaction(
+                async (tx): Promise<FinalizeResult> => {
+                    const listing = await this.repository.getListingForUpdate(
                         listingId,
-                        buyerId: listing.leadingBidderId,
-                        sellerId: listing.sellerId,
-                        amount: listing.currentPrice
-                    });
-                    await this.repository.setListingStatus(
-                        listingId,
-                        "sold",
                         tx
                     );
-                    sold++;
-                } else {
+                    if (
+                        !listing ||
+                        listing.status !== "active" ||
+                        !listing.endsAt ||
+                        listing.endsAt.getTime() > Date.now()
+                    ) {
+                        return { kind: "noop" };
+                    }
+
+                    const reserveMet =
+                        listing.reservePrice === null ||
+                        (listing.currentPrice ?? 0) >= listing.reservePrice;
+
+                    if (
+                        listing.bidCount > 0 &&
+                        listing.leadingBidderId !== null &&
+                        listing.currentPrice !== null &&
+                        reserveMet
+                    ) {
+                        await this.walletService.captureSale(tx, {
+                            listingId,
+                            buyerId: listing.leadingBidderId,
+                            sellerId: listing.sellerId,
+                            amount: listing.currentPrice
+                        });
+                        await this.repository.setListingStatus(
+                            listingId,
+                            "sold",
+                            tx
+                        );
+                        return {
+                            kind: "sold",
+                            winnerId: listing.leadingBidderId,
+                            price: listing.currentPrice
+                        };
+                    }
+
                     await this.walletService.releaseHold(tx, listingId);
                     await this.repository.setListingStatus(
                         listingId,
                         "ended",
                         tx
                     );
-                    ended++;
+                    return {
+                        kind: "ended",
+                        price: listing.currentPrice ?? null
+                    };
                 }
-            });
+            );
+
+            // broadcast the close outside the tx (best-effort)
+            if (result.kind === "sold") {
+                sold++;
+                realtime.emitAuctionEnded({
+                    listingId,
+                    status: "sold",
+                    currentPrice: result.price,
+                    serverNow: Date.now()
+                });
+                realtime.notifyUser(result.winnerId, "you:won", {
+                    listingId,
+                    amount: result.price
+                });
+            } else if (result.kind === "ended") {
+                ended++;
+                realtime.emitAuctionEnded({
+                    listingId,
+                    status: "ended",
+                    currentPrice: result.price,
+                    serverNow: Date.now()
+                });
+            }
         }
         return { sold, ended };
     }
