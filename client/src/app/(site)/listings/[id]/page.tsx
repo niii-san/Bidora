@@ -29,11 +29,20 @@ import {
 import { mediaUrl } from "@/lib/media";
 import { formatDateTime } from "@/lib/format";
 import { ImageGallery } from "@/components/listings/image-gallery";
-import { Countdown } from "@/components/listings/countdown";
 import { BidPanel } from "@/components/listings/bid-panel";
-import { BidLeaderboard } from "@/components/listings/bid-leaderboard";
 import { ListingCard } from "@/components/listings/listing-card";
 import { WatchButton } from "@/components/listings/watch-button";
+import {
+  AuctionNotice,
+  LiveAuctionProvider,
+  LiveCountdown,
+  LivePrice,
+  LiveStats,
+} from "@/components/listings/live-auction";
+import {
+  LiveBidLeaderboard,
+  LiveTicker,
+} from "@/components/listings/live-bid-leaderboard";
 import { VerifiedBadge } from "@/components/verified-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -133,6 +142,17 @@ export default async function ListingDetailPage({
         </Alert>
       )}
 
+      <LiveAuctionProvider
+        listingId={listing.id}
+        enabled={isLive}
+        initial={{
+          leaderboard: bidders,
+          currentPrice: listing.currentPrice,
+          bidCount: listing.bidCount,
+          bidderCount,
+          endsAt: listing.endsAt,
+        }}
+      >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="grid content-start gap-6">
           <ImageGallery images={listing.images} title={listing.title} />
@@ -148,7 +168,9 @@ export default async function ListingDetailPage({
             </CardContent>
           </Card>
 
-          <BidLeaderboard bidders={bidders} />
+          <LiveBidLeaderboard />
+
+          {isLive && <LiveTicker />}
 
           {isStaff && (
             <p className="text-xs text-muted-foreground">
@@ -196,19 +218,14 @@ export default async function ListingDetailPage({
                         ? "Current bid"
                         : "Starting bid"}
                   </p>
-                  <p className="text-3xl font-semibold text-primary">
-                    {formatPrice(listing.currentPrice)}
-                  </p>
+                  <LivePrice className="text-3xl font-semibold text-primary" />
                 </div>
-                <div className="text-right">
-                  <p className="text-sm text-muted-foreground">
-                    <Gavel className="mr-1 inline size-4" aria-hidden />
-                    {bidderCount} bidder{bidderCount === 1 ? "" : "s"}
-                  </p>
+                <div className="grid justify-items-end gap-1 text-right">
+                  <LiveStats />
                   {isLive && (
                     <p className="text-sm font-medium">
                       <Timer className="mr-1 inline size-4" aria-hidden />
-                      <Countdown endsAt={listing.endsAt} /> left
+                      <LiveCountdown /> left
                     </p>
                   )}
                 </div>
@@ -342,6 +359,8 @@ export default async function ListingDetailPage({
           </Card>
         </div>
       </div>
+        <AuctionNotice />
+      </LiveAuctionProvider>
 
       {similar.length > 0 && (
         <section className="grid gap-4">
