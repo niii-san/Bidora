@@ -3,6 +3,7 @@ import { v4 } from "uuid";
 import { BidsRepository } from "./bids.repository";
 import {
     BidContext,
+    BidFlagView,
     BidRow,
     DbClient,
     LeaderboardEntry,
@@ -121,7 +122,8 @@ export class BidsService {
     async placeBid(
         bidder: AuthUser,
         listingId: string,
-        maxAmount: number
+        maxAmount: number,
+        bidderIpHash: string | null = null
     ): Promise<BidContext> {
         const tiers = await this.bidIncrementsService.listTiers();
 
@@ -129,6 +131,8 @@ export class BidsService {
             tick: AuctionBidTick;
             outbidUserId?: string;
         } | null = null;
+        // set inside the tx when the bidder shares an IP with the seller
+        let shillSellerId: string | null = null;
 
         const context = await this.repository.transaction(async (tx) => {
             const listing = await this.repository.getListingForUpdate(
@@ -169,6 +173,16 @@ export class BidsService {
                     "You cannot bid on your own listing",
                     []
                 );
+            }
+
+            // Soft shill signal: the bidder shares an IP with the seller.
+            // Never blocks the bid — just flagged for manual review.
+            if (
+                bidderIpHash !== null &&
+                listing.creatorIpHash !== null &&
+                bidderIpHash === listing.creatorIpHash
+            ) {
+                shillSellerId = listing.sellerId;
             }
 
             const myMax = await this.repository.getEffectiveMax(
@@ -299,6 +313,22 @@ export class BidsService {
 
         // post-commit so a realtime hiccup can't roll back a real bid
         if (broadcast) await this.broadcastAuction(listingId, broadcast);
+
+        // raise the shill soft-flag post-commit (best-effort, deduped)
+        if (shillSellerId) {
+            try {
+                await this.repository.insertBidFlag({
+                    id: v4(),
+                    listingId,
+                    bidderId: bidder.id,
+                    sellerId: shillSellerId,
+                    reason: "shared_ip"
+                });
+            } catch (error) {
+                console.error("Failed to record shill bid flag", error);
+            }
+        }
+
         return context;
     }
 
@@ -922,6 +952,48 @@ export class BidsService {
             myMaxAmount,
             myAvailable
         };
+    }
+
+    // ---- shill soft-flags (staff) ----
+
+    async listBidFlags(
+        status: "open" | "reviewed" | undefined,
+        page: number,
+        limit: number
+    ): Promise<{ flags: BidFlagView[]; total: number }> {
+        const { rows, total } = await this.repository.listBidFlags(
+            status,
+            page,
+            limit
+        );
+        const flags: BidFlagView[] = rows.map((row) => ({
+            id: row.flag.id,
+            listing: { id: row.flag.listingId, title: row.listingTitle },
+            bidder: { id: row.flag.bidderId, fullName: row.bidderName },
+            seller: { id: row.flag.sellerId, fullName: row.sellerName },
+            reason: row.flag.reason,
+            status: row.flag.status,
+            createdAt: row.flag.createdAt
+        }));
+        return { flags, total };
+    }
+
+    async reviewBidFlag(actor: AuthUser, id: string): Promise<void> {
+        const flag = await this.repository.reviewBidFlag(id, actor.id);
+        if (!flag) throw notFoundError();
+        await this.repository.insertAuditLog({
+            id: v4(),
+            actorId: actor.id,
+            action: "bid_flag.review",
+            targetType: "bid_flag",
+            targetId: id,
+            details: {
+                listingId: flag.listingId,
+                bidderId: flag.bidderId,
+                sellerId: flag.sellerId,
+                reason: flag.reason
+            }
+        });
     }
 }
 

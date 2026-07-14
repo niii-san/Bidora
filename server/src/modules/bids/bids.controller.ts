@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { asyncHandler, HttpError, HttpSuccess } from "../../utils";
+import { hashIp } from "../../lib/ip-hash";
 import { BidsService } from "./bids.service";
 import { AppRequirements, ErrorCodes } from "../../constants";
 import { ErrorDetail, Pagination } from "../../types";
@@ -65,7 +66,8 @@ export class BidsController {
         const context = await this.service.placeBid(
             req.user!,
             String(req.params.listingId),
-            maxAmount
+            maxAmount,
+            hashIp(req.ip)
         );
 
         return res.status(201).json(
@@ -154,5 +156,39 @@ export class BidsController {
         return res
             .status(200)
             .json(new HttpSuccess(200, "Bid retracted", null, req.meta));
+    });
+
+    listFlags = asyncHandler(async (req: Request, res: Response) => {
+        const { page, limit } = pageParams(req, 20);
+        const statusRaw = String(req.query.status);
+        const status =
+            statusRaw === "open" || statusRaw === "reviewed"
+                ? statusRaw
+                : undefined;
+
+        const { flags, total } = await this.service.listBidFlags(
+            status,
+            page,
+            limit
+        );
+
+        return res
+            .status(200)
+            .json(
+                new HttpSuccess(
+                    200,
+                    "Shill flags",
+                    { flags },
+                    req.meta,
+                    buildPagination(page, limit, total)
+                )
+            );
+    });
+
+    reviewFlag = asyncHandler(async (req: Request, res: Response) => {
+        await this.service.reviewBidFlag(req.user!, String(req.params.id));
+        return res
+            .status(200)
+            .json(new HttpSuccess(200, "Flag reviewed", null, req.meta));
     });
 }

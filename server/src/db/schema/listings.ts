@@ -86,6 +86,10 @@ export const listingsTable = pgTable("listings", (t) => ({
     // so the notifications scheduler never double-notifies a listing
     endingSoonNotifiedAt: t.timestamp("ending_soon_notified_at"),
 
+    // hashed IP of the seller at draft creation — compared against bidders'
+    // IPs to soft-flag possible shill bidding (never stored in the clear)
+    creatorIpHash: t.varchar("creator_ip_hash", { length: 64 }),
+
     location: t.varchar("location", { length: 120 }),
     shippingMethod: shippingMethodEnum("shipping_method"),
     shippingPayer: shippingPayerEnum("shipping_payer"),

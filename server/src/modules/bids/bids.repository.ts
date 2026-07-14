@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { DrizzleDB, PgSchemaType } from "../../db";
 import { BidRow, DbClient } from "./bids.types";
 
@@ -314,5 +315,69 @@ export class BidsRepository {
         client: DbClient = this.db
     ) {
         await client.insert(this.schema.auditLogsTable).values(row);
+    }
+
+    // ---- shill soft-flags ----
+
+    /** Deduped per (listing, bidder, reason) — a repeat bid is a no-op. */
+    async insertBidFlag(flag: {
+        id: string;
+        listingId: string;
+        bidderId: string;
+        sellerId: string;
+        reason: "shared_ip";
+    }) {
+        const flags = this.schema.bidFlagsTable;
+        await this.db
+            .insert(flags)
+            .values(flag)
+            .onConflictDoNothing({
+                target: [flags.listingId, flags.bidderId, flags.reason]
+            });
+    }
+
+    async listBidFlags(
+        status: "open" | "reviewed" | undefined,
+        page: number,
+        limit: number
+    ) {
+        const flags = this.schema.bidFlagsTable;
+        const listings = this.schema.listingsTable;
+        const bidder = alias(this.schema.usersTable, "flag_bidder");
+        const seller = alias(this.schema.usersTable, "flag_seller");
+        const where = status ? eq(flags.status, status) : undefined;
+
+        const rows = await this.db
+            .select({
+                flag: flags,
+                listingTitle: listings.title,
+                bidderName: bidder.fullName,
+                sellerName: seller.fullName
+            })
+            .from(flags)
+            .innerJoin(listings, eq(listings.id, flags.listingId))
+            .innerJoin(bidder, eq(bidder.id, flags.bidderId))
+            .innerJoin(seller, eq(seller.id, flags.sellerId))
+            .where(where)
+            .orderBy(desc(flags.createdAt))
+            .limit(limit)
+            .offset((page - 1) * limit);
+
+        const [{ total }] = await this.db
+            .select({ total: count() })
+            .from(flags)
+            .where(where);
+
+        return { rows, total };
+    }
+
+    async reviewBidFlag(id: string, reviewedBy: string) {
+        const flags = this.schema.bidFlagsTable;
+        const [row] = await this.db
+            .update(flags)
+            .set({ status: "reviewed", reviewedBy, reviewedAt: new Date() })
+            .where(eq(flags.id, id))
+            .returning();
+        return row;
     }
 }

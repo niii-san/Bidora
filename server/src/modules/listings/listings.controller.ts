@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { asyncHandler, HttpError, HttpSuccess } from "../../utils";
+import { hashIp } from "../../lib/ip-hash";
 import { ListingsService } from "./listings.service";
 import { AppRequirements, ErrorCodes } from "../../constants";
 import { ErrorDetail, Pagination } from "../../types";
@@ -333,10 +334,14 @@ export class ListingsController {
         const input = parseListingInput(body, errors);
         throwIfErrors(errors);
 
-        const listing = await this.service.createDraft(req.user!.id, {
-            ...input,
-            title: input.title!
-        });
+        const listing = await this.service.createDraft(
+            req.user!.id,
+            {
+                ...input,
+                title: input.title!
+            },
+            hashIp(req.ip)
+        );
 
         return res
             .status(201)

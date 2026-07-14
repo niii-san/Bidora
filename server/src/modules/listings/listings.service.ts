@@ -90,7 +90,8 @@ export class ListingsService {
 
     async createDraft(
         sellerId: string,
-        input: ListingInput & { title: string }
+        input: ListingInput & { title: string },
+        creatorIpHash: string | null = null
     ): Promise<OwnerListing> {
         await this.requireVerifiedSeller(sellerId);
         await this.validateCrossFieldRules(input);
@@ -101,7 +102,8 @@ export class ListingsService {
         const listing = await this.repository.createListing({
             id: v4(),
             sellerId,
-            title: input.title
+            title: input.title,
+            creatorIpHash
         });
         const updated = await this.repository.updateListing(
             listing.id,

@@ -35,6 +35,7 @@ export class ListingsRepository {
         id: string;
         sellerId: string;
         title: string;
+        creatorIpHash?: string | null;
     }) {
         const [listing] = await this.db
             .insert(this.schema.listingsTable)

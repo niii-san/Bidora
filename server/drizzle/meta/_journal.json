@@ -120,6 +120,13 @@
       "when": 1784050929683,
       "tag": "0016_bent_moon_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1784051405261,
+      "tag": "0017_demonic_red_ghost",
+      "breakpoints": true
     }
   ]
 }

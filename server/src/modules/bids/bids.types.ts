@@ -31,6 +31,16 @@ export interface StaffBid {
     createdAt: Date;
 }
 
+export interface BidFlagView {
+    id: string;
+    listing: { id: string; title: string };
+    bidder: { id: string; fullName: string };
+    seller: { id: string; fullName: string };
+    reason: "shared_ip";
+    status: "open" | "reviewed";
+    createdAt: Date;
+}
+
 /** The viewer-specific bidding state of one listing. */
 export interface BidContext {
     listingId: string;

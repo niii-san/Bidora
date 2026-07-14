@@ -19,3 +19,6 @@ bidsAdminRouter.post(
     requireRole("admin"),
     bidsController.retract
 );
+// Shill soft-flags queue (admin + moderator)
+bidsAdminRouter.get("/bid-flags", bidsController.listFlags);
+bidsAdminRouter.post("/bid-flags/:id/review", bidsController.reviewFlag);
