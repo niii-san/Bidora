@@ -34,6 +34,7 @@ import {
     orderReviewsRouter,
     userReviewsRouter
 } from "../modules/reviews";
+import { reportsRouter, reportsAdminRouter } from "../modules/reports";
 
 export const v1Router = Router();
 
@@ -55,12 +56,14 @@ v1Router.use("/orders", ordersRouter);
 v1Router.use("/orders", orderMessagesRouter);
 v1Router.use("/orders", orderReviewsRouter);
 v1Router.use("/questions", questionsRouter);
+v1Router.use("/reports", reportsRouter);
 v1Router.use("/wallet", walletRouter);
 
 // admin/moderator area — specific routers must be mounted before the
 // admin-only /admin router or its requireRole("admin") gate would run
 // first and block moderators
 v1Router.use("/admin/seller-verifications", sellerVerificationAdminRouter);
+v1Router.use("/admin/reports", reportsAdminRouter);
 v1Router.use("/admin/listings", listingsAdminRouter);
 v1Router.use("/admin/categories", categoriesAdminRouter);
 v1Router.use("/admin/settings", settingsAdminRouter);
