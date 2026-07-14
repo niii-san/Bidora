@@ -149,6 +149,28 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   cancelled: "Cancelled",
 };
 
+// ---- messaging ----
+
+export interface OrderMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  body: string;
+  createdAt: string;
+  /** true when the viewer sent this message */
+  mine: boolean;
+}
+
+export interface ListingQuestion {
+  id: string;
+  askerId: string;
+  askerName: string;
+  question: string;
+  answer: string | null;
+  answeredAt: string | null;
+  createdAt: string;
+}
+
 // ---- categories / settings / bid tiers ----
 
 export interface CategoryNode {

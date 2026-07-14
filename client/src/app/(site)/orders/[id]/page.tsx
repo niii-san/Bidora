@@ -4,11 +4,13 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ImageOff } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { fetchOrderAction } from "@/lib/actions/orders";
+import { fetchOrderMessagesAction } from "@/lib/actions/messaging";
 import { mediaUrl } from "@/lib/media";
 import { formatDateTime } from "@/lib/format";
 import { formatPrice } from "@/lib/types";
 import { OrderStatusBadges } from "@/components/orders/order-status-badges";
 import { OrderActions } from "@/components/orders/order-actions";
+import { OrderThread } from "@/components/messaging/order-thread";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -31,6 +33,8 @@ export default async function OrderDetailPage({
   const { id } = await params;
   const order = await fetchOrderAction(id);
   if (!order) notFound();
+
+  const messages = await fetchOrderMessagesAction(id);
 
   const img = mediaUrl(order.listing.imageUrl);
   const counterparty = order.role === "buyer" ? order.seller : order.buyer;
@@ -149,6 +153,17 @@ export default async function OrderDetailPage({
         </CardHeader>
         <CardContent>
           <ActionArea order={order} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">
+            Messages with {counterparty.fullName}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <OrderThread orderId={order.id} initialMessages={messages} />
         </CardContent>
       </Card>
     </div>

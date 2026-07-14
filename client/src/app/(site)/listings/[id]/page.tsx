@@ -19,6 +19,8 @@ import {
   getWatchState,
 } from "@/lib/listings";
 import { getCurrentUser } from "@/lib/auth";
+import { fetchListingQuestionsAction } from "@/lib/actions/messaging";
+import { ListingQa } from "@/components/messaging/listing-qa";
 import {
   CONDITION_LABELS,
   LISTING_STATUS_LABELS,
@@ -93,13 +95,15 @@ export default async function ListingDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [listing, user, bidData, watchState, similar] = await Promise.all([
-    getListing(id),
-    getCurrentUser(),
-    getBidders(id),
-    getWatchState(id),
-    getSimilarListings(id),
-  ]);
+  const [listing, user, bidData, watchState, similar, questions] =
+    await Promise.all([
+      getListing(id),
+      getCurrentUser(),
+      getBidders(id),
+      getWatchState(id),
+      getSimilarListings(id),
+      fetchListingQuestionsAction(id),
+    ]);
   if (!listing) notFound();
 
   const isOwner = user?.id === listing.seller.id;
@@ -361,6 +365,13 @@ export default async function ListingDetailPage({
       </div>
         <AuctionNotice />
       </LiveAuctionProvider>
+
+      <ListingQa
+        listingId={listing.id}
+        initialQuestions={questions}
+        canAsk={Boolean(user) && !isOwner}
+        isSeller={isOwner}
+      />
 
       {similar.length > 0 && (
         <section className="grid gap-4">
