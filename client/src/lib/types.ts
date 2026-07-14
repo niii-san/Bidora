@@ -282,6 +282,18 @@ export const DISPUTE_STATUS_LABELS: Record<DisputeStatus, string> = {
   rejected: "Rejected",
 };
 
+// ---- audit log ----
+
+export interface AuditLog {
+  id: string;
+  actor: { id: string; fullName: string };
+  action: string;
+  targetType: string;
+  targetId: string;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 // ---- categories / settings / bid tiers ----
 
 export interface CategoryNode {

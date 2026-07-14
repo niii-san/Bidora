@@ -15,6 +15,7 @@ const LINKS = [
   { href: "/admin/escrows", label: "Escrows", staff: false },
   { href: "/admin/categories", label: "Categories", staff: false },
   { href: "/admin/platform", label: "Platform", staff: false },
+  { href: "/admin/audit", label: "Audit log", staff: false },
 ] as const;
 
 export function AdminNav({ role }: { role: UserRole }) {
