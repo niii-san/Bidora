@@ -171,6 +171,24 @@ export interface ListingQuestion {
   createdAt: string;
 }
 
+// ---- reviews & ratings ----
+
+export interface Review {
+  id: string;
+  orderId: string;
+  author: { id: string; fullName: string };
+  subjectId: string;
+  authorRole: "buyer" | "seller";
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface RatingSummary {
+  average: number;
+  count: number;
+}
+
 // ---- categories / settings / bid tiers ----
 
 export interface CategoryNode {

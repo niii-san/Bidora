@@ -5,12 +5,14 @@ import { ArrowLeft, ImageOff } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { fetchOrderAction } from "@/lib/actions/orders";
 import { fetchOrderMessagesAction } from "@/lib/actions/messaging";
+import { fetchOrderReviewsAction } from "@/lib/actions/reviews";
 import { mediaUrl } from "@/lib/media";
 import { formatDateTime } from "@/lib/format";
 import { formatPrice } from "@/lib/types";
 import { OrderStatusBadges } from "@/components/orders/order-status-badges";
 import { OrderActions } from "@/components/orders/order-actions";
 import { OrderThread } from "@/components/messaging/order-thread";
+import { OrderReviewSection } from "@/components/reviews/order-review-section";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,7 +36,10 @@ export default async function OrderDetailPage({
   const order = await fetchOrderAction(id);
   if (!order) notFound();
 
-  const messages = await fetchOrderMessagesAction(id);
+  const [messages, reviewData] = await Promise.all([
+    fetchOrderMessagesAction(id),
+    fetchOrderReviewsAction(id),
+  ]);
 
   const img = mediaUrl(order.listing.imageUrl);
   const counterparty = order.role === "buyer" ? order.seller : order.buyer;
@@ -164,6 +169,21 @@ export default async function OrderDetailPage({
         </CardHeader>
         <CardContent>
           <OrderThread orderId={order.id} initialMessages={messages} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Reviews</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <OrderReviewSection
+            orderId={order.id}
+            canReview={order.canReview}
+            counterpartyName={counterparty.fullName}
+            initialReviews={reviewData.reviews}
+            initialMine={reviewData.mine}
+          />
         </CardContent>
       </Card>
     </div>
