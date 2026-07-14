@@ -71,4 +71,24 @@ export class AdminRepository {
             .returning();
         return user ?? null;
     }
+
+    async updateRole(id: string, role: "user" | "moderator" | "admin") {
+        const [user] = await this.db
+            .update(this.schema.usersTable)
+            .set({ role, updatedAt: new Date() })
+            .where(eq(this.schema.usersTable.id, id))
+            .returning();
+        return user ?? null;
+    }
+
+    async insertAuditLog(row: {
+        id: string;
+        actorId: string;
+        action: string;
+        targetType: string;
+        targetId: string;
+        details: Record<string, unknown>;
+    }) {
+        await this.db.insert(this.schema.auditLogsTable).values(row);
+    }
 }

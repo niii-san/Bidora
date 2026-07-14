@@ -1,3 +1,4 @@
+import { v4 } from "uuid";
 import { AdminRepository } from "./admin.repository";
 import { AuthTokenStore } from "../auth/auth.token-store";
 import { ListUsersQuery } from "./admin.types";
@@ -5,6 +6,9 @@ import { HttpError, sanitizeUser, PublicUser } from "../../utils";
 import { ErrorCodes } from "../../constants";
 import { markUserSuspended, clearUserSuspended } from "../../lib/suspension";
 import { pgSchema } from "../../db";
+import { UserRole } from "../../types";
+
+const ROLES: UserRole[] = ["user", "moderator", "admin"];
 
 type UserRow = typeof pgSchema.usersTable.$inferSelect;
 
@@ -92,10 +96,22 @@ export class AdminService {
         await this.tokenStore.revokeAllUserTokens(targetId);
         await markUserSuspended(targetId);
 
+        await this.repository.insertAuditLog({
+            id: v4(),
+            actorId,
+            action: "user.suspend",
+            targetType: "user",
+            targetId,
+            details: { reason }
+        });
+
         return toAdminUserView(user);
     }
 
-    async unsuspendUser(targetId: string): Promise<AdminUserView> {
+    async unsuspendUser(
+        actorId: string,
+        targetId: string
+    ): Promise<AdminUserView> {
         const target = await this.repository.getUserById(targetId);
         if (!target) throw userNotFoundError();
 
@@ -112,6 +128,64 @@ export class AdminService {
         if (!user) throw userNotFoundError();
 
         await clearUserSuspended(targetId);
+
+        await this.repository.insertAuditLog({
+            id: v4(),
+            actorId,
+            action: "user.unsuspend",
+            targetType: "user",
+            targetId,
+            details: {}
+        });
+
+        return toAdminUserView(user);
+    }
+
+    /**
+     * Changes a user's role. Refresh sessions are revoked so the new role
+     * takes effect on the next token issue; the ADMIN_EMAIL bootstrap account
+     * is re-promoted on restart, so it can't be permanently demoted here.
+     */
+    async changeRole(
+        actorId: string,
+        targetId: string,
+        role: UserRole
+    ): Promise<AdminUserView> {
+        if (!ROLES.includes(role)) {
+            throw new HttpError(
+                400,
+                ErrorCodes.input.invalid.code,
+                "Invalid role",
+                []
+            );
+        }
+        if (targetId === actorId) {
+            throw new HttpError(
+                400,
+                ErrorCodes.input.invalid.code,
+                "You cannot change your own role",
+                []
+            );
+        }
+
+        const target = await this.repository.getUserById(targetId);
+        if (!target) throw userNotFoundError();
+        if (target.role === role) return toAdminUserView(target);
+
+        const user = await this.repository.updateRole(targetId, role);
+        if (!user) throw userNotFoundError();
+
+        // drop existing sessions so the new role claim is re-issued
+        await this.tokenStore.revokeAllUserTokens(targetId);
+
+        await this.repository.insertAuditLog({
+            id: v4(),
+            actorId,
+            action: "user.role_change",
+            targetType: "user",
+            targetId,
+            details: { from: target.role, to: role }
+        });
 
         return toAdminUserView(user);
     }

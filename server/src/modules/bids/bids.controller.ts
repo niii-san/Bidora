@@ -191,4 +191,24 @@ export class BidsController {
             .status(200)
             .json(new HttpSuccess(200, "Flag reviewed", null, req.meta));
     });
+
+    removeListing = asyncHandler(async (req: Request, res: Response) => {
+        const reason = String(req.body?.reason ?? "").trim();
+        if (!reason || reason.length > 500) {
+            throw new HttpError(
+                400,
+                ErrorCodes.input.invalid.code,
+                "A removal reason is required (max 500 characters)",
+                [fieldError("reason", "A removal reason is required")]
+            );
+        }
+        await this.service.adminRemoveListing(
+            req.user!,
+            String(req.params.listingId),
+            reason
+        );
+        return res
+            .status(200)
+            .json(new HttpSuccess(200, "Listing removed", null, req.meta));
+    });
 }

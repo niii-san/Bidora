@@ -292,7 +292,7 @@ export class BidsRepository {
 
     async setListingStatus(
         listingId: string,
-        status: "sold" | "ended",
+        status: "sold" | "ended" | "cancelled",
         tx: DbClient
     ) {
         await tx

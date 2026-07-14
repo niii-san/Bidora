@@ -96,7 +96,10 @@ export class AdminController {
     });
 
     unsuspendUser = asyncHandler(async (req: Request, res: Response) => {
-        const user = await this.service.unsuspendUser(String(req.params.id));
+        const user = await this.service.unsuspendUser(
+            req.user!.id,
+            String(req.params.id)
+        );
 
         return res
             .status(200)
@@ -108,5 +111,27 @@ export class AdminController {
                     req.meta
                 )
             );
+    });
+
+    changeRole = asyncHandler(async (req: Request, res: Response) => {
+        const role = req.body?.role;
+        if (role !== "user" && role !== "moderator" && role !== "admin") {
+            throw new HttpError(
+                400,
+                ErrorCodes.input.invalid.code,
+                "role must be 'user', 'moderator' or 'admin'",
+                []
+            );
+        }
+
+        const user = await this.service.changeRole(
+            req.user!.id,
+            String(req.params.id),
+            role
+        );
+
+        return res
+            .status(200)
+            .json(new HttpSuccess(200, "Role updated", { user }, req.meta));
     });
 }

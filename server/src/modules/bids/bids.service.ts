@@ -995,6 +995,59 @@ export class BidsService {
             }
         });
     }
+
+    /**
+     * Admin takedown of a listing. Runs under the listing row lock so it's
+     * money-safe: any leader's hold is released (funds are only *held*, not
+     * captured, while an auction is live) before the listing is cancelled.
+     * Audited; the seller is notified.
+     */
+    async adminRemoveListing(
+        actor: AuthUser,
+        listingId: string,
+        reason: string
+    ): Promise<void> {
+        const removed = await this.repository.transaction(async (tx) => {
+            const listing = await this.repository.getListingForUpdate(
+                listingId,
+                tx
+            );
+            if (!listing) throw notFoundError();
+            if (["sold", "ended", "cancelled"].includes(listing.status)) {
+                throw conflictError("This listing is already closed");
+            }
+
+            await this.walletService.releaseHold(tx, listingId);
+            await this.repository.setListingStatus(listingId, "cancelled", tx);
+            await this.repository.insertAuditLog(
+                {
+                    id: v4(),
+                    actorId: actor.id,
+                    action: "listing.remove",
+                    targetType: "listing",
+                    targetId: listingId,
+                    details: { reason, previousStatus: listing.status }
+                },
+                tx
+            );
+            return { sellerId: listing.sellerId, title: listing.title };
+        });
+
+        realtime.emitAuctionEnded({
+            listingId,
+            status: "ended",
+            currentPrice: null,
+            serverNow: Date.now()
+        });
+        await this.notifications.dispatch({
+            userId: removed.sellerId,
+            type: "listing_rejected",
+            title: "Your listing was removed",
+            body: `"${removed.title}" was removed by staff. Reason: ${reason}`,
+            data: { listingId, url: `/listings/${listingId}` },
+            ctaLabel: "View listing"
+        });
+    }
 }
 
 export type { BidRow };
