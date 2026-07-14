@@ -39,6 +39,8 @@ type FinalizeResult =
     | {
           kind: "sold";
           winnerId: string;
+          sellerId: string;
+          orderId: string;
           price: number;
           title: string;
           bidderIds: string[];
@@ -649,12 +651,13 @@ export class BidsService {
                         listing.currentPrice !== null &&
                         reserveMet
                     ) {
-                        await this.walletService.captureSale(tx, {
-                            listingId,
-                            buyerId: listing.leadingBidderId,
-                            sellerId: listing.sellerId,
-                            amount: listing.currentPrice
-                        });
+                        const { orderId } =
+                            await this.walletService.captureSale(tx, {
+                                listingId,
+                                buyerId: listing.leadingBidderId,
+                                sellerId: listing.sellerId,
+                                amount: listing.currentPrice
+                            });
                         await this.repository.setListingStatus(
                             listingId,
                             "sold",
@@ -663,6 +666,8 @@ export class BidsService {
                         return {
                             kind: "sold",
                             winnerId: listing.leadingBidderId,
+                            sellerId: listing.sellerId,
+                            orderId,
                             price: listing.currentPrice,
                             title: listing.title,
                             bidderIds
@@ -698,6 +703,17 @@ export class BidsService {
                     amount: result.price
                 });
                 await this.notifyAuctionResult(listingId, result);
+                await this.notifications.dispatch({
+                    userId: result.sellerId,
+                    type: "order_placed",
+                    title: "Your item sold!",
+                    body: `"${result.title}" sold for Rs ${result.price.toLocaleString("en-IN")}. Arrange shipping from your orders.`,
+                    data: {
+                        orderId: result.orderId,
+                        url: `/orders/${result.orderId}`
+                    },
+                    ctaLabel: "View order"
+                });
             } else if (result.kind === "ended") {
                 ended++;
                 realtime.emitAuctionEnded({

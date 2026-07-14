@@ -11,6 +11,8 @@ import {
 import { HttpError } from "../../utils";
 import { ErrorCodes } from "../../constants";
 import { AuthUser } from "../../types";
+import { OrdersService } from "../orders/orders.service";
+import { NotificationsService } from "../notifications/notifications.service";
 
 function userNotFoundError() {
     return new HttpError(
@@ -52,7 +54,11 @@ function toTransactionView(row: WalletTransactionRow): WalletTransactionView {
 }
 
 export class WalletService {
-    constructor(private readonly repository: WalletRepository) {}
+    constructor(
+        private readonly repository: WalletRepository,
+        private readonly ordersService: OrdersService,
+        private readonly notifications: NotificationsService
+    ) {}
 
     async getWallet(userId: string, page: number, limit: number) {
         const user = await this.repository.getUserById(userId);
@@ -196,7 +202,9 @@ export class WalletService {
     }
 
     /** Auction sold: captures the final price from the winner's hold
-     * into a platform escrow; the rest of the hold is released. */
+     * into a platform escrow and opens the buyer↔seller order, all in the
+     * caller's tx. Returns the new order id for the seller's "sold"
+     * notification. */
     async captureSale(
         tx: DbClient,
         sale: {
@@ -205,7 +213,7 @@ export class WalletService {
             sellerId: string;
             amount: number;
         }
-    ): Promise<void> {
+    ): Promise<{ orderId: string }> {
         const buyer = await this.repository.getUserForUpdate(
             sale.buyerId,
             tx
@@ -227,9 +235,11 @@ export class WalletService {
             },
             tx
         );
+
+        const escrowId = v4();
         await this.repository.insertEscrow(
             {
-                id: v4(),
+                id: escrowId,
                 listingId: sale.listingId,
                 buyerId: sale.buyerId,
                 sellerId: sale.sellerId,
@@ -237,6 +247,16 @@ export class WalletService {
             },
             tx
         );
+
+        // atomic with the escrow so a closed sale always has its order
+        const orderId = await this.ordersService.createForSale(tx, {
+            listingId: sale.listingId,
+            buyerId: sale.buyerId,
+            sellerId: sale.sellerId,
+            escrowId,
+            amount: sale.amount
+        });
+        return { orderId };
     }
 
     // ---- escrow administration ----
@@ -284,7 +304,7 @@ export class WalletService {
         escrowId: string,
         decision: "released" | "refunded"
     ): Promise<void> {
-        await this.repository.transaction(async (tx) => {
+        const notify = await this.repository.transaction(async (tx) => {
             const escrow = await this.repository.getEscrowForUpdate(
                 escrowId,
                 tx
@@ -341,6 +361,12 @@ export class WalletService {
                 actor.id,
                 tx
             );
+            // reflect the decision onto the order in the same tx
+            const order = await this.ordersService.applyEscrowDecision(
+                tx,
+                escrowId,
+                decision
+            );
             await this.repository.insertAuditLog(
                 {
                     id: v4(),
@@ -359,6 +385,44 @@ export class WalletService {
                 },
                 tx
             );
+
+            return {
+                orderId: order?.id ?? null,
+                buyerId: escrow.buyerId,
+                sellerId: escrow.sellerId,
+                amount: escrow.amount
+            };
         });
+
+        // notify the parties of the payment outcome, post-commit
+        const amountText = `Rs ${notify.amount.toLocaleString("en-IN")}`;
+        const url = notify.orderId ? `/orders/${notify.orderId}` : "/orders";
+        if (decision === "released") {
+            await this.notifications.dispatch({
+                userId: notify.sellerId,
+                type: "payment_status_changed",
+                title: "Payment released to your wallet",
+                body: `The sale settled — ${amountText} has been released to your wallet.`,
+                data: { orderId: notify.orderId ?? undefined, url },
+                ctaLabel: "View order"
+            });
+            await this.notifications.dispatch({
+                userId: notify.buyerId,
+                type: "payment_status_changed",
+                title: "Your order is complete",
+                body: `Your order is now complete. You can leave a review for the seller.`,
+                data: { orderId: notify.orderId ?? undefined, url },
+                ctaLabel: "Leave a review"
+            });
+        } else {
+            await this.notifications.dispatch({
+                userId: notify.buyerId,
+                type: "payment_status_changed",
+                title: "You've been refunded",
+                body: `${amountText} has been refunded to your wallet.`,
+                data: { orderId: notify.orderId ?? undefined, url },
+                ctaLabel: "View order"
+            });
+        }
     }
 }

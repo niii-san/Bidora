@@ -9,3 +9,4 @@ export * from "./audit-logs";
 export * from "./wallet";
 export * from "./watchlists";
 export * from "./notifications";
+export * from "./orders";
