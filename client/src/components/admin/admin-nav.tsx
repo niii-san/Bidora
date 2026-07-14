@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/admin/verifications", label: "Verifications", staff: true },
   { href: "/admin/listings", label: "Listing review", staff: true },
   { href: "/admin/reports", label: "Reports", staff: true },
+  { href: "/admin/bid-flags", label: "Shill flags", staff: true },
   { href: "/admin/users", label: "Users", staff: false },
   { href: "/admin/escrows", label: "Escrows", staff: false },
   { href: "/admin/categories", label: "Categories", staff: false },

@@ -235,6 +235,16 @@ export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
   dismissed: "Dismissed",
 };
 
+export interface BidFlag {
+  id: string;
+  listing: { id: string; title: string };
+  bidder: { id: string; fullName: string };
+  seller: { id: string; fullName: string };
+  reason: "shared_ip";
+  status: "open" | "reviewed";
+  createdAt: string;
+}
+
 // ---- categories / settings / bid tiers ----
 
 export interface CategoryNode {
