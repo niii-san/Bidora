@@ -189,6 +189,52 @@ export interface RatingSummary {
   count: number;
 }
 
+// ---- reports (trust & safety) ----
+
+export type ReportTargetType = "listing" | "user";
+
+export type ReportReason =
+  | "prohibited_item"
+  | "counterfeit"
+  | "fraud_scam"
+  | "inappropriate"
+  | "spam"
+  | "harassment"
+  | "other";
+
+export type ReportStatus = "open" | "reviewing" | "resolved" | "dismissed";
+
+export interface Report {
+  id: string;
+  reporter: { id: string; fullName: string };
+  targetType: ReportTargetType;
+  targetId: string;
+  targetLabel: string;
+  reason: ReportReason;
+  details: string | null;
+  status: ReportStatus;
+  resolutionNote: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
+  prohibited_item: "Prohibited or illegal item",
+  counterfeit: "Counterfeit or fake",
+  fraud_scam: "Fraud or scam",
+  inappropriate: "Inappropriate content",
+  spam: "Spam or misleading",
+  harassment: "Harassment or abuse",
+  other: "Something else",
+};
+
+export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
+  open: "Open",
+  reviewing: "Reviewing",
+  resolved: "Resolved",
+  dismissed: "Dismissed",
+};
+
 // ---- categories / settings / bid tiers ----
 
 export interface CategoryNode {

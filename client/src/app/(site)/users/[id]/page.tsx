@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CalendarDays, MapPin, Package, Star } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { getCurrentUser } from "@/lib/auth";
 import { fetchUserReviewsAction } from "@/lib/actions/reviews";
 import { PublicProfile } from "@/lib/types";
 import { mediaUrl } from "@/lib/media";
 import { timeAgo } from "@/lib/format";
 import { StarRating } from "@/components/reviews/star-rating";
+import { ReportDialog } from "@/components/reports/report-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { VerifiedBadge } from "@/components/verified-badge";
@@ -44,7 +46,11 @@ export default async function PublicProfilePage({
   const profile = await getProfile(id);
   if (!profile) notFound();
 
-  const { reviews, summary } = await fetchUserReviewsAction(id);
+  const [{ reviews, summary }, viewer] = await Promise.all([
+    fetchUserReviewsAction(id),
+    getCurrentUser(),
+  ]);
+  const canReport = Boolean(viewer) && viewer!.id !== profile.id;
 
   const avatarSrc = mediaUrl(profile.avatarUrl);
   const memberSince = new Date(profile.memberSince).toLocaleDateString(
@@ -90,6 +96,13 @@ export default async function PublicProfilePage({
                 {profile.fullName}
               </h1>
               {profile.sellerVerified && <VerifiedBadge />}
+              {canReport && (
+                <ReportDialog
+                  targetType="user"
+                  targetId={profile.id}
+                  label={profile.fullName}
+                />
+              )}
             </div>
 
             {profile.location && (

@@ -21,6 +21,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { fetchListingQuestionsAction } from "@/lib/actions/messaging";
 import { ListingQa } from "@/components/messaging/listing-qa";
+import { ReportDialog } from "@/components/reports/report-dialog";
 import {
   CONDITION_LABELS,
   LISTING_STATUS_LABELS,
@@ -372,6 +373,16 @@ export default async function ListingDetailPage({
         canAsk={Boolean(user) && !isOwner}
         isSeller={isOwner}
       />
+
+      {user && !isOwner && (
+        <div className="flex justify-end">
+          <ReportDialog
+            targetType="listing"
+            targetId={listing.id}
+            label="this listing"
+          />
+        </div>
+      )}
 
       {similar.length > 0 && (
         <section className="grid gap-4">
