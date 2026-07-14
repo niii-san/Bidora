@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { fetchOrderAction } from "@/lib/actions/orders";
 import { fetchOrderMessagesAction } from "@/lib/actions/messaging";
 import { fetchOrderReviewsAction } from "@/lib/actions/reviews";
+import { fetchOrderDisputeAction } from "@/lib/actions/disputes";
 import { mediaUrl } from "@/lib/media";
 import { formatDateTime } from "@/lib/format";
 import { formatPrice } from "@/lib/types";
@@ -13,6 +14,7 @@ import { OrderStatusBadges } from "@/components/orders/order-status-badges";
 import { OrderActions } from "@/components/orders/order-actions";
 import { OrderThread } from "@/components/messaging/order-thread";
 import { OrderReviewSection } from "@/components/reviews/order-review-section";
+import { OrderDisputeSection } from "@/components/disputes/order-dispute-section";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -36,9 +38,10 @@ export default async function OrderDetailPage({
   const order = await fetchOrderAction(id);
   if (!order) notFound();
 
-  const [messages, reviewData] = await Promise.all([
+  const [messages, reviewData, dispute] = await Promise.all([
     fetchOrderMessagesAction(id),
     fetchOrderReviewsAction(id),
+    fetchOrderDisputeAction(id),
   ]);
 
   const img = mediaUrl(order.listing.imageUrl);
@@ -183,6 +186,19 @@ export default async function OrderDetailPage({
             counterpartyName={counterparty.fullName}
             initialReviews={reviewData.reviews}
             initialMine={reviewData.mine}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Dispute</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <OrderDisputeSection
+            orderId={order.id}
+            initialDispute={dispute}
+            canOpen={order.status !== "cancelled"}
           />
         </CardContent>
       </Card>

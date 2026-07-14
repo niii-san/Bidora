@@ -245,6 +245,43 @@ export interface BidFlag {
   createdAt: string;
 }
 
+// ---- disputes ----
+
+export type DisputeReason =
+  | "item_not_received"
+  | "not_as_described"
+  | "payment_issue"
+  | "other";
+
+export type DisputeStatus = "open" | "under_review" | "resolved" | "rejected";
+
+export interface Dispute {
+  id: string;
+  orderId: string;
+  listing: { id: string; title: string };
+  openedBy: { id: string; fullName: string };
+  reason: DisputeReason;
+  details: string;
+  status: DisputeStatus;
+  resolutionNote: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export const DISPUTE_REASON_LABELS: Record<DisputeReason, string> = {
+  item_not_received: "Item not received",
+  not_as_described: "Not as described",
+  payment_issue: "Payment issue",
+  other: "Other",
+};
+
+export const DISPUTE_STATUS_LABELS: Record<DisputeStatus, string> = {
+  open: "Open",
+  under_review: "Under review",
+  resolved: "Resolved",
+  rejected: "Rejected",
+};
+
 // ---- categories / settings / bid tiers ----
 
 export interface CategoryNode {
