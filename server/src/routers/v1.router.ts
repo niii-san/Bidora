@@ -30,10 +30,15 @@ import {
     listingQuestionsRouter,
     questionsRouter
 } from "../modules/messaging";
+import {
+    orderReviewsRouter,
+    userReviewsRouter
+} from "../modules/reviews";
 
 export const v1Router = Router();
 
 v1Router.use("/auth", authRouter);
+v1Router.use("/users", userReviewsRouter);
 v1Router.use("/users", usersRouter);
 v1Router.use("/seller-verification", sellerVerificationRouter);
 v1Router.use("/categories", categoriesRouter);
@@ -48,6 +53,7 @@ v1Router.use("/realtime", realtimeRouter);
 v1Router.use("/notifications", notificationsRouter);
 v1Router.use("/orders", ordersRouter);
 v1Router.use("/orders", orderMessagesRouter);
+v1Router.use("/orders", orderReviewsRouter);
 v1Router.use("/questions", questionsRouter);
 v1Router.use("/wallet", walletRouter);
 

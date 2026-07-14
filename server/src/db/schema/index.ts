@@ -11,3 +11,4 @@ export * from "./watchlists";
 export * from "./notifications";
 export * from "./orders";
 export * from "./messages";
+export * from "./reviews";
