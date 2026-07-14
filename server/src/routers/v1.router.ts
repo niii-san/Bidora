@@ -25,6 +25,11 @@ import {
 import { realtimeRouter } from "../modules/realtime";
 import { notificationsRouter } from "../modules/notifications";
 import { ordersRouter } from "../modules/orders";
+import {
+    orderMessagesRouter,
+    listingQuestionsRouter,
+    questionsRouter
+} from "../modules/messaging";
 
 export const v1Router = Router();
 
@@ -36,11 +41,14 @@ v1Router.use("/settings", settingsRouter);
 v1Router.use("/bid-increments", bidIncrementsRouter);
 v1Router.use("/listings", bidsRouter);
 v1Router.use("/listings", listingWatchRouter);
+v1Router.use("/listings", listingQuestionsRouter);
 v1Router.use("/listings", listingsRouter);
 v1Router.use("/watchlist", watchlistRouter);
 v1Router.use("/realtime", realtimeRouter);
 v1Router.use("/notifications", notificationsRouter);
 v1Router.use("/orders", ordersRouter);
+v1Router.use("/orders", orderMessagesRouter);
+v1Router.use("/questions", questionsRouter);
 v1Router.use("/wallet", walletRouter);
 
 // admin/moderator area — specific routers must be mounted before the
