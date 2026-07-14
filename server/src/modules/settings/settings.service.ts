@@ -2,6 +2,29 @@ import { SettingsRepository } from "./settings.repository";
 
 export interface PlatformSettings {
     preModerationEnabled: boolean;
+    platformFeePercent: number;
+    defaultAntiSnipeWindowSecs: number | null;
+    defaultAntiSnipeExtensionSecs: number | null;
+}
+
+export interface SettingsChanges {
+    preModerationEnabled?: boolean;
+    platformFeePercent?: number;
+    defaultAntiSnipeWindowSecs?: number | null;
+    defaultAntiSnipeExtensionSecs?: number | null;
+}
+
+function toView(
+    settings: Awaited<ReturnType<SettingsRepository["getSettings"]>>
+): PlatformSettings {
+    return {
+        preModerationEnabled: settings?.preModerationEnabled ?? false,
+        platformFeePercent: settings?.platformFeePercent ?? 0,
+        defaultAntiSnipeWindowSecs:
+            settings?.defaultAntiSnipeWindowSecs ?? null,
+        defaultAntiSnipeExtensionSecs:
+            settings?.defaultAntiSnipeExtensionSecs ?? null
+    };
 }
 
 export class SettingsService {
@@ -13,18 +36,12 @@ export class SettingsService {
             await this.repository.ensureSettingsRow();
             settings = await this.repository.getSettings();
         }
-        return {
-            preModerationEnabled: settings?.preModerationEnabled ?? false
-        };
+        return toView(settings);
     }
 
-    async updateSettings(changes: {
-        preModerationEnabled?: boolean;
-    }): Promise<PlatformSettings> {
+    async updateSettings(changes: SettingsChanges): Promise<PlatformSettings> {
         await this.repository.ensureSettingsRow();
         const settings = await this.repository.updateSettings(changes);
-        return {
-            preModerationEnabled: settings?.preModerationEnabled ?? false
-        };
+        return toView(settings);
     }
 }

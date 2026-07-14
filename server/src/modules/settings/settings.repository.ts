@@ -26,7 +26,12 @@ export class SettingsRepository {
             .onConflictDoNothing();
     }
 
-    async updateSettings(changes: { preModerationEnabled?: boolean }) {
+    async updateSettings(changes: {
+        preModerationEnabled?: boolean;
+        platformFeePercent?: number;
+        defaultAntiSnipeWindowSecs?: number | null;
+        defaultAntiSnipeExtensionSecs?: number | null;
+    }) {
         const [settings] = await this.db
             .update(this.schema.platformSettingsTable)
             .set({ ...changes, updatedAt: new Date() })

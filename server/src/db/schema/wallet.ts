@@ -7,7 +7,8 @@ export const walletTransactionTypeEnum = pgEnum("wallet_transaction_type", [
     "admin_debit",
     "bid_capture",
     "escrow_release",
-    "escrow_refund"
+    "escrow_refund",
+    "platform_fee"
 ]);
 
 // Append-only ledger of every balance change (holds don't change the

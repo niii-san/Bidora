@@ -13,6 +13,8 @@ import { ErrorCodes } from "../../constants";
 import { AuthUser } from "../../types";
 import { OrdersService } from "../orders/orders.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { SettingsService } from "../settings/settings.service";
+import { ENV } from "../../config/env";
 
 function userNotFoundError() {
     return new HttpError(
@@ -57,7 +59,8 @@ export class WalletService {
     constructor(
         private readonly repository: WalletRepository,
         private readonly ordersService: OrdersService,
-        private readonly notifications: NotificationsService
+        private readonly notifications: NotificationsService,
+        private readonly settingsService: SettingsService
     ) {}
 
     async getWallet(userId: string, page: number, limit: number) {
@@ -304,6 +307,12 @@ export class WalletService {
         escrowId: string,
         decision: "released" | "refunded"
     ): Promise<void> {
+        // platform cut, only on a release (refunds return the full amount)
+        const feePercent =
+            decision === "released"
+                ? (await this.settingsService.getSettings()).platformFeePercent
+                : 0;
+
         const notify = await this.repository.transaction(async (tx) => {
             const escrow = await this.repository.getEscrowForUpdate(
                 escrowId,
@@ -334,7 +343,22 @@ export class WalletService {
             );
             if (!recipient) throw userNotFoundError();
 
-            const balance = recipient.balance + escrow.amount;
+            // Resolve the treasury (locked after the recipient — consistent
+            // order avoids deadlock). If it's missing or is the recipient,
+            // waive the fee so the ledger stays balanced.
+            let fee = Math.floor((escrow.amount * feePercent) / 100);
+            let treasury = null;
+            if (fee > 0) {
+                const t = await this.repository.getUserByEmailForUpdate(
+                    ENV.ADMIN_EMAIL,
+                    tx
+                );
+                if (t && t.id !== recipientId) treasury = t;
+                else fee = 0;
+            }
+
+            const netToRecipient = escrow.amount - fee;
+            const balance = recipient.balance + netToRecipient;
             await this.repository.setBalance(recipientId, balance, tx);
             await this.repository.insertTransaction(
                 {
@@ -344,17 +368,42 @@ export class WalletService {
                         decision === "released"
                             ? "escrow_release"
                             : "escrow_refund",
-                    amount: escrow.amount,
+                    amount: netToRecipient,
                     balanceAfter: balance,
                     note:
                         decision === "released"
-                            ? "Sale settled — escrow released"
+                            ? fee > 0
+                                ? `Sale settled — escrow released (net of ${feePercent}% platform fee)`
+                                : "Sale settled — escrow released"
                             : "Sale refunded from escrow",
                     listingId: escrow.listingId,
                     actorId: actor.id
                 },
                 tx
             );
+
+            // credit the platform's cut to the treasury account
+            if (treasury && fee > 0) {
+                const treasuryBalance = treasury.balance + fee;
+                await this.repository.setBalance(
+                    treasury.id,
+                    treasuryBalance,
+                    tx
+                );
+                await this.repository.insertTransaction(
+                    {
+                        id: v4(),
+                        userId: treasury.id,
+                        type: "platform_fee",
+                        amount: fee,
+                        balanceAfter: treasuryBalance,
+                        note: `Platform fee (${feePercent}%)`,
+                        listingId: escrow.listingId,
+                        actorId: actor.id
+                    },
+                    tx
+                );
+            }
             await this.repository.resolveEscrow(
                 escrowId,
                 decision,

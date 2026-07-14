@@ -34,6 +34,18 @@ export class WalletRepository {
         return user ?? null;
     }
 
+    /** The platform treasury account (ADMIN_EMAIL), row-locked for a fee
+     * credit. Email is stored lowercased at signup. */
+    async getUserByEmailForUpdate(email: string, tx: DbClient) {
+        const [user] = await tx
+            .select()
+            .from(this.schema.usersTable)
+            .where(eq(this.schema.usersTable.emailAddress, email.toLowerCase()))
+            .limit(1)
+            .for("update");
+        return user ?? null;
+    }
+
     async setBalance(userId: string, balance: number, tx: DbClient) {
         await tx
             .update(this.schema.usersTable)
@@ -97,7 +109,7 @@ export class WalletRepository {
         row: {
             id: string;
             userId: string;
-            type: "admin_credit" | "admin_debit" | "bid_capture" | "escrow_release" | "escrow_refund";
+            type: "admin_credit" | "admin_debit" | "bid_capture" | "escrow_release" | "escrow_refund" | "platform_fee";
             amount: number;
             balanceAfter: number;
             note?: string | null;

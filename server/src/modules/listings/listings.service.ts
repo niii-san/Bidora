@@ -614,8 +614,22 @@ export class ListingsService {
 
     // ---- internals ----
 
-    /** Activates now, or schedules if a future start time is set. */
+    /** Activates now, or schedules if a future start time is set. Bakes in
+     * the platform's default anti-snipe config when the listing didn't set
+     * its own, so it persists through scheduled → active activation. */
     private async goLive(listing: ListingRow) {
+        const settings = await this.settingsService.getSettings();
+        const antiSnipe =
+            listing.antiSnipeWindowSecs === null &&
+            listing.antiSnipeExtensionSecs === null &&
+            settings.defaultAntiSnipeWindowSecs !== null
+                ? {
+                      antiSnipeWindowSecs: settings.defaultAntiSnipeWindowSecs,
+                      antiSnipeExtensionSecs:
+                          settings.defaultAntiSnipeExtensionSecs
+                  }
+                : {};
+
         const startsInFuture =
             listing.scheduledStartAt !== null &&
             listing.scheduledStartAt.getTime() > Date.now() + 60_000;
@@ -623,7 +637,8 @@ export class ListingsService {
         if (startsInFuture) {
             return this.repository.updateListing(listing.id, {
                 status: "scheduled",
-                rejectionReason: null
+                rejectionReason: null,
+                ...antiSnipe
             });
         }
 
@@ -637,7 +652,8 @@ export class ListingsService {
             scheduledStartAt: null,
             startedAt: now,
             endsAt,
-            currentPrice: listing.startingPrice
+            currentPrice: listing.startingPrice,
+            ...antiSnipe
         });
     }
 
