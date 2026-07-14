@@ -6,8 +6,13 @@ import { AuthController } from "./auth.controller";
 import { AuthRepository } from "./auth.repository";
 import { AuthService } from "./auth.service";
 import { AuthTokenStore } from "./auth.token-store";
+import { notificationsService } from "../notifications/notifications.composition";
 
 const authRepository = new AuthRepository(pgdb, pgSchema);
 const authTokenStore = new AuthTokenStore(redisClient);
-const authService = new AuthService(authRepository, authTokenStore);
+const authService = new AuthService(
+    authRepository,
+    authTokenStore,
+    notificationsService
+);
 export const authController = new AuthController(authService);

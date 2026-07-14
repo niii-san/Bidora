@@ -8,3 +8,4 @@ export * from "./bids";
 export * from "./audit-logs";
 export * from "./wallet";
 export * from "./watchlists";
+export * from "./notifications";

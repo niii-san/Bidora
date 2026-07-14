@@ -13,6 +13,7 @@ import {
     BidIncrementTier
 } from "../bid-increments/bid-increments.service";
 import { WalletService } from "../wallet/wallet.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import {
     EngineState,
     applySubmission,
@@ -35,8 +36,19 @@ const REALTIME_TOP_N = 20;
 
 type FinalizeResult =
     | { kind: "noop" }
-    | { kind: "sold"; winnerId: string; price: number }
-    | { kind: "ended"; price: number | null };
+    | {
+          kind: "sold";
+          winnerId: string;
+          price: number;
+          title: string;
+          bidderIds: string[];
+      }
+    | {
+          kind: "ended";
+          price: number | null;
+          title: string;
+          bidderIds: string[];
+      };
 
 type ListingRow = NonNullable<
     Awaited<ReturnType<BidsRepository["getListingById"]>>
@@ -94,7 +106,8 @@ export class BidsService {
     constructor(
         private readonly repository: BidsRepository,
         private readonly bidIncrementsService: BidIncrementsService,
-        private readonly walletService: WalletService
+        private readonly walletService: WalletService,
+        private readonly notifications: NotificationsService
     ) {}
 
     /**
@@ -413,6 +426,14 @@ export class BidsService {
                 realtime.notifyUser(extras.outbidUserId, "you:outbid", {
                     listingId
                 });
+                await this.notifications.dispatch({
+                    userId: extras.outbidUserId,
+                    type: "outbid",
+                    title: "You've been outbid",
+                    body: `Someone placed a higher bid on "${listing.title}". Raise your maximum to take the lead again.`,
+                    data: { listingId, url: `/listings/${listingId}` },
+                    ctaLabel: "Raise your bid"
+                });
             }
         } catch (error) {
             console.error("Realtime auction broadcast failed", error);
@@ -615,6 +636,13 @@ export class BidsService {
                         listing.reservePrice === null ||
                         (listing.currentPrice ?? 0) >= listing.reservePrice;
 
+                    // snapshot participants inside the tx for the result fan-out
+                    const bidderIds =
+                        await this.repository.getDistinctBidderIds(
+                            listingId,
+                            tx
+                        );
+
                     if (
                         listing.bidCount > 0 &&
                         listing.leadingBidderId !== null &&
@@ -635,7 +663,9 @@ export class BidsService {
                         return {
                             kind: "sold",
                             winnerId: listing.leadingBidderId,
-                            price: listing.currentPrice
+                            price: listing.currentPrice,
+                            title: listing.title,
+                            bidderIds
                         };
                     }
 
@@ -647,7 +677,9 @@ export class BidsService {
                     );
                     return {
                         kind: "ended",
-                        price: listing.currentPrice ?? null
+                        price: listing.currentPrice ?? null,
+                        title: listing.title,
+                        bidderIds
                     };
                 }
             );
@@ -665,6 +697,7 @@ export class BidsService {
                     listingId,
                     amount: result.price
                 });
+                await this.notifyAuctionResult(listingId, result);
             } else if (result.kind === "ended") {
                 ended++;
                 realtime.emitAuctionEnded({
@@ -673,9 +706,51 @@ export class BidsService {
                     currentPrice: result.price,
                     serverNow: Date.now()
                 });
+                await this.notifyAuctionResult(listingId, result);
             }
         }
         return { sold, ended };
+    }
+
+    /**
+     * Won/lost fan-out after a close. The winner (sold) gets `auction_won`;
+     * every other participant gets `auction_lost` — including all bidders when
+     * the auction ended without clearing the reserve.
+     */
+    private async notifyAuctionResult(
+        listingId: string,
+        result: Extract<FinalizeResult, { kind: "sold" | "ended" }>
+    ): Promise<void> {
+        const url = `/listings/${listingId}`;
+
+        if (result.kind === "sold") {
+            await this.notifications.dispatch({
+                userId: result.winnerId,
+                type: "auction_won",
+                title: `You won "${result.title}"!`,
+                body: `Congratulations — your winning bid was Rs ${result.price.toLocaleString("en-IN")}. Head to your wallet to complete the purchase.`,
+                data: { listingId, url },
+                ctaLabel: "View auction"
+            });
+        }
+
+        const winnerId =
+            result.kind === "sold" ? result.winnerId : null;
+        const losers = result.bidderIds.filter((id) => id !== winnerId);
+        if (losers.length === 0) return;
+
+        const body =
+            result.kind === "sold"
+                ? `"${result.title}" has ended and was won by another bidder. Better luck next time!`
+                : `"${result.title}" has ended without meeting its reserve, so it didn't sell.`;
+
+        await this.notifications.dispatchMany(losers, {
+            type: "auction_lost",
+            title: `Auction ended: ${result.title}`,
+            body,
+            data: { listingId, url },
+            ctaLabel: "Browse similar"
+        });
     }
 
     // ---- internals ----

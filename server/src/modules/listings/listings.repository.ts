@@ -5,9 +5,11 @@ import {
     count,
     desc,
     eq,
+    gt,
     gte,
     ilike,
     inArray,
+    isNull,
     lte,
     ne,
     or,
@@ -473,4 +475,30 @@ export class ListingsRepository {
     // NOTE: ending/selling due listings lives in BidsService
     // .finalizeDueListings() — selling must capture the winner's wallet
     // hold into escrow, so it can't be a bare SQL update here.
+
+    /**
+     * Atomically claims active listings ending within `windowMs` that haven't
+     * had their "ending soon" fan-out yet, stamping endingSoonNotifiedAt in the
+     * same UPDATE so a concurrent tick can never double-notify a listing.
+     */
+    async claimEndingSoonListings(windowMs: number) {
+        const listings = this.schema.listingsTable;
+        return this.db
+            .update(listings)
+            .set({ endingSoonNotifiedAt: sql`now()` })
+            .where(
+                and(
+                    eq(listings.status, "active"),
+                    isNull(listings.endingSoonNotifiedAt),
+                    gt(listings.endsAt, new Date()),
+                    lte(listings.endsAt, new Date(Date.now() + windowMs))
+                )
+            )
+            .returning({
+                id: listings.id,
+                title: listings.title,
+                sellerId: listings.sellerId,
+                endsAt: listings.endsAt
+            });
+    }
 }

@@ -20,7 +20,16 @@ export const ENV = {
     ADMIN_EMAIL: envRequired("ADMIN_EMAIL"),
 
     // Root directory for uploaded files, resolved against the server cwd
-    STORAGE_DIR: envRequired("STORAGE_DIR")
+    STORAGE_DIR: envRequired("STORAGE_DIR"),
+
+    // Outbound email (Gmail SMTP via an app password). MAIL_FROM is the
+    // visible sender, e.g. "Bidora <no-reply@bidora.app>".
+    GMAIL_USER: envRequired("GMAIL_USER"),
+    GMAIL_APP_PASSWORD: envRequired("GMAIL_APP_PASSWORD"),
+    MAIL_FROM: envRequired("MAIL_FROM"),
+
+    // Public base URL of the Next.js client, used to build links in emails
+    CLIENT_BASE_URL: envRequired("CLIENT_BASE_URL")
 };
 
 function envRequired(name: string): string {

@@ -23,6 +23,7 @@ import {
     listingWatchRouter
 } from "../modules/watchlist";
 import { realtimeRouter } from "../modules/realtime";
+import { notificationsRouter } from "../modules/notifications";
 
 export const v1Router = Router();
 
@@ -37,6 +38,7 @@ v1Router.use("/listings", listingWatchRouter);
 v1Router.use("/listings", listingsRouter);
 v1Router.use("/watchlist", watchlistRouter);
 v1Router.use("/realtime", realtimeRouter);
+v1Router.use("/notifications", notificationsRouter);
 v1Router.use("/wallet", walletRouter);
 
 // admin/moderator area — specific routers must be mounted before the

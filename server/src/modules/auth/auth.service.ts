@@ -1,5 +1,6 @@
 import { AuthRepository } from "./auth.repository";
 import { AuthTokenStore } from "./auth.token-store";
+import { NotificationsService } from "../notifications/notifications.service";
 import { v4 } from "uuid";
 import { LoginDto, SignupDto } from "./auth.dto";
 import {
@@ -56,7 +57,8 @@ function accountSuspendedError() {
 export class AuthService {
     constructor(
         private readonly repository: AuthRepository,
-        private readonly tokenStore: AuthTokenStore
+        private readonly tokenStore: AuthTokenStore,
+        private readonly notifications: NotificationsService
     ) {}
 
     async signupUser(dto: SignupDto): Promise<AuthResult> {
@@ -96,6 +98,18 @@ export class AuthService {
         });
 
         const tokens = await this.issueTokens(user);
+
+        // Onboarding welcome — best-effort, never blocks signup
+        const firstName = user.fullName.split(" ")[0] || user.fullName;
+        await this.notifications.dispatch({
+            userId: user.id,
+            type: "welcome",
+            title: `Welcome to Bidora, ${firstName}!`,
+            body: "Your account is ready. Browse live auctions, top up your wallet, and start bidding — good luck out there.",
+            data: { url: "/listings" },
+            ctaLabel: "Browse auctions"
+        });
+
         return { user: sanitizeUser(user), tokens };
     }
 

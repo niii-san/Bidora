@@ -8,12 +8,14 @@ import { settingsService } from "../settings/settings.composition";
 // annotation — a fresh `new` rather than importing watchlist.composition
 // keeps the two module compositions from importing each other.
 import { WatchlistRepository } from "../watchlist/watchlist.repository";
+import { notificationsService } from "../notifications/notifications.composition";
 
 export const listingsRepository = new ListingsRepository(pgdb, pgSchema);
 const listingsService = new ListingsService(
     listingsRepository,
     categoriesService,
     settingsService,
-    new WatchlistRepository(pgdb, pgSchema)
+    new WatchlistRepository(pgdb, pgSchema),
+    notificationsService
 );
 export const listingsController = new ListingsController(listingsService);

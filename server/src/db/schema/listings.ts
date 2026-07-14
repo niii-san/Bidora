@@ -82,6 +82,10 @@ export const listingsTable = pgTable("listings", (t) => ({
     antiSnipeWindowSecs: t.integer("anti_snipe_window_secs"),
     antiSnipeExtensionSecs: t.integer("anti_snipe_extension_secs"),
 
+    // set once the "ending soon" notification has fanned out to participants,
+    // so the notifications scheduler never double-notifies a listing
+    endingSoonNotifiedAt: t.timestamp("ending_soon_notified_at"),
+
     location: t.varchar("location", { length: 120 }),
     shippingMethod: shippingMethodEnum("shipping_method"),
     shippingPayer: shippingPayerEnum("shipping_payer"),

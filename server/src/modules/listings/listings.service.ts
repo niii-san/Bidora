@@ -20,6 +20,7 @@ import {
 import { WatchlistRepository } from "../watchlist/watchlist.repository";
 import { CategoriesService } from "../categories/categories.service";
 import { SettingsService } from "../settings/settings.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { HttpError } from "../../utils";
 import { AppRequirements, ErrorCodes } from "../../constants";
 import { AuthUser, ErrorDetail } from "../../types";
@@ -81,7 +82,8 @@ export class ListingsService {
         private readonly repository: ListingsRepository,
         private readonly categoriesService: CategoriesService,
         private readonly settingsService: SettingsService,
-        private readonly watchlistRepository: WatchlistRepository
+        private readonly watchlistRepository: WatchlistRepository,
+        private readonly notifications: NotificationsService
     ) {}
 
     // ---- create / edit / publish ----
@@ -572,6 +574,16 @@ export class ListingsService {
         const listing = await this.requirePendingReview(listingId);
         const updated = await this.goLive(listing);
         if (!updated) throw listingNotFoundError();
+
+        await this.notifications.dispatch({
+            userId: updated.sellerId,
+            type: "listing_approved",
+            title: "Your listing was approved",
+            body: `"${updated.title}" passed review and is now ${updated.status === "scheduled" ? "scheduled to go live" : "live"}.`,
+            data: { listingId: updated.id, url: `/listings/${updated.id}` },
+            ctaLabel: "View listing"
+        });
+
         return this.ownerViewOf(updated);
     }
 
@@ -585,6 +597,16 @@ export class ListingsService {
             rejectionReason: reason
         });
         if (!updated) throw listingNotFoundError();
+
+        await this.notifications.dispatch({
+            userId: updated.sellerId,
+            type: "listing_rejected",
+            title: "Your listing needs changes",
+            body: `"${updated.title}" was not approved. Reason: ${reason}`,
+            data: { listingId: updated.id, url: `/sell/${updated.id}/edit` },
+            ctaLabel: "Edit listing"
+        });
+
         return this.ownerViewOf(updated);
     }
 

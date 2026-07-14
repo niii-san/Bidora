@@ -45,6 +45,15 @@ export class WatchlistRepository {
         return row !== undefined;
     }
 
+    /** Every user watching a listing (for ending-soon fan-out). */
+    async getWatcherIds(listingId: string): Promise<string[]> {
+        const rows = await this.db
+            .select({ userId: this.schema.watchlistsTable.userId })
+            .from(this.schema.watchlistsTable)
+            .where(eq(this.schema.watchlistsTable.listingId, listingId));
+        return rows.map((row) => row.userId);
+    }
+
     async watcherCount(listingId: string): Promise<number> {
         const [{ total }] = await this.db
             .select({ total: count() })

@@ -170,6 +170,27 @@ export class BidsRepository {
         return Number(row?.value ?? 0);
     }
 
+    /** Distinct users who have bid on a listing (for ending-soon / result
+     * fan-out). Includes retracted bidders' history is irrelevant here — only
+     * active submissions count as "participating". */
+    async getDistinctBidderIds(
+        listingId: string,
+        client: DbClient = this.db
+    ): Promise<string[]> {
+        const bids = this.schema.bidsTable;
+        const rows = await client
+            .selectDistinct({ bidderId: bids.bidderId })
+            .from(bids)
+            .where(
+                and(
+                    eq(bids.listingId, listingId),
+                    eq(bids.status, "active"),
+                    eq(bids.isAuto, false)
+                )
+            );
+        return rows.map((row) => row.bidderId);
+    }
+
     /** User-placed submissions still standing, in auction order — the
      * replay input after a retraction. */
     async listActiveSubmissions(

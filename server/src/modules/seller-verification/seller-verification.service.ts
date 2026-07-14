@@ -14,6 +14,7 @@ import {
     processAndStoreImage,
     resolveStoredFile
 } from "../../lib";
+import { NotificationsService } from "../notifications/notifications.service";
 
 function toVerificationView(row: VerificationRow): VerificationView {
     return {
@@ -36,7 +37,10 @@ function verificationNotFoundError() {
 }
 
 export class SellerVerificationService {
-    constructor(private readonly repository: SellerVerificationRepository) {}
+    constructor(
+        private readonly repository: SellerVerificationRepository,
+        private readonly notifications: NotificationsService
+    ) {}
 
     async submitVerification(
         userId: string,
@@ -140,6 +144,15 @@ export class SellerVerificationService {
             reviewedAt
         );
 
+        await this.notifications.dispatch({
+            userId: verification.userId,
+            type: "seller_approved",
+            title: "You're verified to sell",
+            body: "Your seller verification was approved. You can now create listings and sell on Bidora.",
+            data: { url: "/sell" },
+            ctaLabel: "Create a listing"
+        });
+
         return toVerificationView(updated);
     }
 
@@ -160,6 +173,15 @@ export class SellerVerificationService {
             }
         );
         if (!updated) throw verificationNotFoundError();
+
+        await this.notifications.dispatch({
+            userId: verification.userId,
+            type: "seller_rejected",
+            title: "Seller verification needs attention",
+            body: `Your seller verification was not approved. Reason: ${reason}`,
+            data: { url: "/settings/verification" },
+            ctaLabel: "Resubmit"
+        });
 
         return toVerificationView(updated);
     }
