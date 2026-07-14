@@ -6,6 +6,7 @@ import {
     Bell,
     Gavel,
     Heart,
+    Package,
     LayoutDashboard,
     Loader2,
     LogOut,
@@ -104,6 +105,12 @@ export function UserMenu({ user }: { user: User }) {
                     <Link href="/notifications">
                         <Bell className="size-4" aria-hidden />
                         Notifications
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href="/orders">
+                        <Package className="size-4" aria-hidden />
+                        Orders
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>

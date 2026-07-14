@@ -99,6 +99,56 @@ export interface Pagination {
   hasPrev: boolean;
 }
 
+// ---- orders (post-auction transactions) ----
+
+export type OrderPaymentStatus = "pending" | "paid" | "failed" | "refunded";
+export type OrderShippingStatus = "not_shipped" | "shipped" | "delivered";
+export type OrderStatus = "active" | "completed" | "cancelled";
+
+export interface OrderParty {
+  id: string;
+  fullName: string;
+}
+
+export interface Order {
+  id: string;
+  listing: { id: string; title: string; imageUrl: string | null };
+  buyer: OrderParty;
+  seller: OrderParty;
+  finalPrice: number;
+  paymentStatus: OrderPaymentStatus;
+  shippingStatus: OrderShippingStatus;
+  status: OrderStatus;
+  trackingInfo: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  /** the viewer's side of this order */
+  role: "buyer" | "seller";
+  /** true once the order is completed and the viewer may review */
+  canReview: boolean;
+}
+
+export const ORDER_PAYMENT_LABELS: Record<OrderPaymentStatus, string> = {
+  pending: "Payment pending",
+  paid: "Paid — held in escrow",
+  failed: "Payment failed",
+  refunded: "Refunded",
+};
+
+export const ORDER_SHIPPING_LABELS: Record<OrderShippingStatus, string> = {
+  not_shipped: "Not shipped",
+  shipped: "Shipped",
+  delivered: "Delivered",
+};
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  active: "In progress",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
 // ---- categories / settings / bid tiers ----
 
 export interface CategoryNode {
