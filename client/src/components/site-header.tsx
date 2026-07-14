@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
+import { fetchNotificationsAction } from "@/lib/actions/notifications";
 import { Logo } from "@/components/logo";
 import { UserMenu } from "@/components/auth/user-menu";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Button } from "@/components/ui/button";
 
 const NAV_LINKS = [
@@ -11,6 +13,11 @@ const NAV_LINKS = [
 
 export async function SiteHeader() {
   const user = await getCurrentUser();
+  // Seed the bell so the unread badge is correct on first paint; live
+  // updates arrive over the socket after hydration.
+  const initialNotifications = user
+    ? await fetchNotificationsAction(1)
+    : null;
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
@@ -31,7 +38,13 @@ export async function SiteHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {user ? (
-            <UserMenu user={user} />
+            <>
+              <NotificationBell
+                initialUnread={initialNotifications?.unread ?? 0}
+                initialItems={initialNotifications?.notifications ?? []}
+              />
+              <UserMenu user={user} />
+            </>
           ) : (
             <>
               <Button variant="ghost" size="sm" asChild>

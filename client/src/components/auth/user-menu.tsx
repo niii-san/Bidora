@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import {
+    Bell,
     Gavel,
     Heart,
     LayoutDashboard,
@@ -97,6 +98,12 @@ export function UserMenu({ user }: { user: User }) {
                     <Link href="/watchlist">
                         <Heart className="size-4" aria-hidden />
                         Watchlist
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href="/notifications">
+                        <Bell className="size-4" aria-hidden />
+                        Notifications
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>

@@ -314,6 +314,66 @@ export const SHIPPING_METHOD_LABELS: Record<ShippingMethod, string> = {
   pickup_or_courier: "Pickup or courier",
 };
 
+// Mirrors notificationTypeEnum on the server.
+export type NotificationType =
+  | "welcome"
+  | "outbid"
+  | "ending_soon"
+  | "auction_won"
+  | "auction_lost"
+  | "listing_approved"
+  | "listing_rejected"
+  | "seller_approved"
+  | "seller_rejected"
+  | "new_message"
+  | "dispute_update"
+  | "payment_status_changed"
+  | "order_placed"
+  | "review_received"
+  | "report_update";
+
+export interface NotificationData {
+  url?: string;
+  listingId?: string;
+  orderId?: string;
+  [key: string]: unknown;
+}
+
+// Named AppNotification to avoid clashing with the DOM `Notification`.
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  data: NotificationData | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPreferences {
+  emailEnabled: boolean;
+  mutedInApp: NotificationType[];
+  mutedEmail: NotificationType[];
+}
+
+export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
+  welcome: "Welcome & onboarding",
+  outbid: "Outbid alerts",
+  ending_soon: "Ending soon reminders",
+  auction_won: "Auction won",
+  auction_lost: "Auction ended without a win",
+  listing_approved: "Listing approved",
+  listing_rejected: "Listing needs changes",
+  seller_approved: "Seller verification approved",
+  seller_rejected: "Seller verification rejected",
+  new_message: "New messages",
+  dispute_update: "Dispute updates",
+  payment_status_changed: "Payment status",
+  order_placed: "Orders",
+  review_received: "Reviews received",
+  report_update: "Report updates",
+};
+
 /** Formats integer NPR as "Rs 1,240". */
 export function formatPrice(amount: number | null | undefined): string {
   if (amount === null || amount === undefined) return "—";

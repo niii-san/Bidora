@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { fetchNotificationPreferencesAction } from "@/lib/actions/notifications";
 import { ProfileForm } from "@/components/settings/profile-form";
 import { AvatarForm } from "@/components/settings/avatar-form";
+import { NotificationPreferencesForm } from "@/components/notifications/notification-preferences-form";
 import { VerifiedBadge } from "@/components/verified-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +22,8 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+
+  const notificationPrefs = await fetchNotificationPreferencesAction();
 
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-6">
@@ -78,6 +82,23 @@ export default async function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      {notificationPrefs && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Notifications</CardTitle>
+            <CardDescription>
+              Choose which events reach you in-app and by email.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <NotificationPreferencesForm
+              initial={notificationPrefs.preferences}
+              mutableTypes={notificationPrefs.mutableTypes}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
