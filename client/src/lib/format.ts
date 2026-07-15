@@ -12,6 +12,13 @@ export function timeLeft(endsAt: string | null): string {
   return "<1m";
 }
 
+/** True when an auction is closing within the hour. */
+export function isEndingSoon(endsAt: string | null): boolean {
+  if (!endsAt) return false;
+  const ms = new Date(endsAt).getTime() - Date.now();
+  return ms > 0 && ms < 3_600_000;
+}
+
 /** "just now", "5m ago", "3h ago", "2d ago" */
 export function timeAgo(iso: string): string {
   const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
