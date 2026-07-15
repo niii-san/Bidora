@@ -8,7 +8,7 @@ export default function SignupPage() {
   return (
     <div className="grid gap-8">
       <div className="grid gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">
+        <h1 className="font-display text-4xl tracking-tight">
           Create your account
         </h1>
         <p className="text-muted-foreground">

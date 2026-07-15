@@ -47,7 +47,7 @@ export default function AuthLayout({
               <div>
                 <p className="text-xs text-neutral-500">Current bid</p>
                 <p className="text-2xl font-bold tracking-tight text-emerald-700">
-                  $1,240
+                  Rs 1,24,000
                 </p>
               </div>
               <p className="pb-0.5 text-xs text-neutral-500">
@@ -56,12 +56,12 @@ export default function AuthLayout({
             </div>
           </div>
           <div className="absolute -right-6 -bottom-4 rounded-full bg-emerald-400 px-3 py-1.5 text-xs font-bold text-emerald-950 shadow-lg">
-            +$50 bid placed
+            +Rs 5,000 bid placed
           </div>
         </div>
 
         <div className="relative z-10 grid max-w-md gap-5">
-          <h2 className="text-3xl font-semibold tracking-tight text-balance xl:text-4xl">
+          <h2 className="font-display text-4xl leading-tight tracking-tight text-balance xl:text-[2.75rem]">
             Every great find has a final bid.
           </h2>
           <p className="text-white/70">

@@ -208,7 +208,7 @@ export default async function ListingDetailPage({
                 </Link>
               )}
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="font-display text-3xl leading-tight tracking-tight">
               {listing.title}
             </h1>
           </div>

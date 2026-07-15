@@ -8,7 +8,7 @@ export default function LoginPage() {
   return (
     <div className="grid gap-8">
       <div className="grid gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Welcome back</h1>
+        <h1 className="font-display text-4xl tracking-tight">Welcome back</h1>
         <p className="text-muted-foreground">
           Log in to your account to keep bidding.
         </p>
