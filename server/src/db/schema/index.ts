@@ -15,3 +15,4 @@ export * from "./reviews";
 export * from "./reports";
 export * from "./bid-flags";
 export * from "./disputes";
+export * from "./user-activity";

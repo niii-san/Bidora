@@ -40,6 +40,10 @@ import {
     disputesAdminRouter
 } from "../modules/disputes";
 import { auditAdminRouter } from "../modules/audit";
+import {
+    analyticsRouter,
+    analyticsAdminRouter
+} from "../modules/analytics";
 
 export const v1Router = Router();
 
@@ -63,6 +67,7 @@ v1Router.use("/orders", orderReviewsRouter);
 v1Router.use("/orders", orderDisputesRouter);
 v1Router.use("/questions", questionsRouter);
 v1Router.use("/reports", reportsRouter);
+v1Router.use("/analytics", analyticsRouter);
 v1Router.use("/wallet", walletRouter);
 
 // admin/moderator area — specific routers must be mounted before the
@@ -72,6 +77,7 @@ v1Router.use("/admin/seller-verifications", sellerVerificationAdminRouter);
 v1Router.use("/admin/reports", reportsAdminRouter);
 v1Router.use("/admin/disputes", disputesAdminRouter);
 v1Router.use("/admin/audit-logs", auditAdminRouter);
+v1Router.use("/admin/analytics", analyticsAdminRouter);
 v1Router.use("/admin/listings", listingsAdminRouter);
 v1Router.use("/admin/categories", categoriesAdminRouter);
 v1Router.use("/admin/settings", settingsAdminRouter);

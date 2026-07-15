@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { HttpError, verifyAccessToken } from "../utils";
 import { ErrorCodes } from "../constants";
 import { isUserSuspended } from "../lib/suspension";
+import { recordUserActivity } from "../lib/activity";
 
 export async function requireAuth(
     req: Request,
@@ -46,6 +47,7 @@ export async function requireAuth(
         fullName: payload.fullName,
         role: payload.role
     };
+    void recordUserActivity(payload.sub); // DAU/WAU, fire-and-forget
     next();
 }
 

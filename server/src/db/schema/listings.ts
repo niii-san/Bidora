@@ -90,6 +90,9 @@ export const listingsTable = pgTable("listings", (t) => ({
     // IPs to soft-flag possible shill bidding (never stored in the clear)
     creatorIpHash: t.varchar("creator_ip_hash", { length: 64 }),
 
+    // detail-page view counter (seller analytics); bumped on public views
+    viewCount: t.integer("view_count").default(0).notNull(),
+
     location: t.varchar("location", { length: 120 }),
     shippingMethod: shippingMethodEnum("shipping_method"),
     shippingPayer: shippingPayerEnum("shipping_payer"),

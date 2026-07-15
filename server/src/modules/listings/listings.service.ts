@@ -528,6 +528,11 @@ export class ListingsService {
             throw listingNotFoundError();
         }
 
+        // count a public view (not the owner's own) for seller analytics
+        if (publiclyVisible && !isOwner) {
+            void this.repository.incrementViewCount(listingId);
+        }
+
         const images = await this.repository.listImages(listingId);
         return privileged
             ? toOwnerListing(listing, images, seller, category)

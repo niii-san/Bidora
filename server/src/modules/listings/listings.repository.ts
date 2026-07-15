@@ -71,6 +71,15 @@ export class ListingsRepository {
             .where(eq(this.schema.listingsTable.id, id));
     }
 
+    /** Fire-and-forget view bump for seller analytics. */
+    async incrementViewCount(id: string) {
+        const listings = this.schema.listingsTable;
+        await this.db
+            .update(listings)
+            .set({ viewCount: sql`${listings.viewCount} + 1` })
+            .where(eq(listings.id, id));
+    }
+
     async getSellerById(id: string) {
         const [user] = await this.db
             .select()
