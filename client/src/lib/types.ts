@@ -47,7 +47,8 @@ export type WalletTransactionType =
   | "admin_debit"
   | "bid_capture"
   | "escrow_release"
-  | "escrow_refund";
+  | "escrow_refund"
+  | "platform_fee";
 
 export interface Wallet {
   balance: number;
@@ -75,6 +76,7 @@ export const WALLET_TRANSACTION_LABELS: Record<
   bid_capture: "Auction payment (to escrow)",
   escrow_release: "Sale payout",
   escrow_refund: "Refund",
+  platform_fee: "Platform fee",
 };
 
 export type EscrowStatus = "held" | "released" | "refunded";
@@ -317,6 +319,9 @@ export interface CategoryFlat {
 
 export interface PlatformSettings {
   preModerationEnabled: boolean;
+  platformFeePercent: number;
+  defaultAntiSnipeWindowSecs: number | null;
+  defaultAntiSnipeExtensionSecs: number | null;
 }
 
 export interface BidTier {

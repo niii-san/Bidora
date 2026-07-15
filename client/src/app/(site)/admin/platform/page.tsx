@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { BidTier, PlatformSettings } from "@/lib/types";
 import {
   BidTiersEditor,
+  PlatformDefaultsForm,
   PreModerationForm,
 } from "@/components/admin/platform-forms";
 import {
@@ -27,6 +28,9 @@ export default async function AdminPlatformPage() {
   ]);
   const settings = settingsRes.data?.settings ?? {
     preModerationEnabled: false,
+    platformFeePercent: 0,
+    defaultAntiSnipeWindowSecs: null,
+    defaultAntiSnipeExtensionSecs: null,
   };
   const tiers = tiersRes.data?.tiers ?? [];
 
@@ -42,6 +46,19 @@ export default async function AdminPlatformPage() {
         </CardHeader>
         <CardContent>
           <PreModerationForm settings={settings} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Fees &amp; auction defaults</CardTitle>
+          <CardDescription>
+            The platform&apos;s cut of each settled sale, and the anti-snipe
+            timing applied to new listings that don&apos;t set their own.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <PlatformDefaultsForm settings={settings} />
         </CardContent>
       </Card>
 

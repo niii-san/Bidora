@@ -128,6 +128,7 @@ export default async function AdminUsersPage({
                       userId={account.id}
                       status={account.status}
                       role={account.role}
+                      isSelf={account.id === user?.id}
                     />
                   </div>
                 </TableCell>

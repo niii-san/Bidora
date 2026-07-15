@@ -70,6 +70,30 @@ export async function unsuspendUserAction(id: string): Promise<string | null> {
   return res.ok ? null : res.message;
 }
 
+export async function changeUserRoleAction(
+  id: string,
+  role: "user" | "moderator" | "admin",
+): Promise<string | null> {
+  const res = await apiFetch(`/admin/users/${id}/role`, {
+    method: "POST",
+    body: { role },
+  });
+  revalidatePath("/admin/users");
+  return res.ok ? null : res.message;
+}
+
+export async function removeListingAction(
+  id: string,
+  reason: string,
+): Promise<string | null> {
+  const res = await apiFetch(`/admin/listings/${id}/remove`, {
+    method: "POST",
+    body: { reason },
+  });
+  revalidatePath("/admin/listings");
+  return res.ok ? null : res.message;
+}
+
 export async function createCategoryAction(
   name: string,
   parentId: string | null
@@ -116,12 +140,15 @@ export async function deleteCategoryAction(
   return res.ok ? null : res.message;
 }
 
-export async function updatePlatformSettingsAction(
-  preModerationEnabled: boolean
-): Promise<string | null> {
+export async function updatePlatformSettingsAction(settings: {
+  preModerationEnabled: boolean;
+  platformFeePercent: number;
+  defaultAntiSnipeWindowSecs: number | null;
+  defaultAntiSnipeExtensionSecs: number | null;
+}): Promise<string | null> {
   const res = await apiFetch("/admin/settings", {
     method: "PATCH",
-    body: { preModerationEnabled },
+    body: settings,
   });
   revalidatePath("/admin/platform");
   return res.ok ? null : res.message;

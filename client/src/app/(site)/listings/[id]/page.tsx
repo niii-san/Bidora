@@ -22,6 +22,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { fetchListingQuestionsAction } from "@/lib/actions/messaging";
 import { ListingQa } from "@/components/messaging/listing-qa";
 import { ReportDialog } from "@/components/reports/report-dialog";
+import { RemoveListingButton } from "@/components/admin/remove-listing-button";
 import {
   CONDITION_LABELS,
   LISTING_STATUS_LABELS,
@@ -374,15 +375,21 @@ export default async function ListingDetailPage({
         isSeller={isOwner}
       />
 
-      {user && !isOwner && (
-        <div className="flex justify-end">
-          <ReportDialog
-            targetType="listing"
-            targetId={listing.id}
-            label="this listing"
-          />
+      {(user && !isOwner) || isStaff ? (
+        <div className="flex justify-end gap-2">
+          {isStaff &&
+            !["ended", "sold", "cancelled"].includes(listing.status) && (
+              <RemoveListingButton listingId={listing.id} />
+            )}
+          {user && !isOwner && (
+            <ReportDialog
+              targetType="listing"
+              targetId={listing.id}
+              label="this listing"
+            />
+          )}
         </div>
-      )}
+      ) : null}
 
       {similar.length > 0 && (
         <section className="grid gap-4">

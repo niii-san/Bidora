@@ -31,7 +31,10 @@ export function PreModerationForm({
           onCheckedChange={(next) => {
             setEnabled(next);
             startTransition(async () => {
-              const error = await updatePlatformSettingsAction(next);
+              const error = await updatePlatformSettingsAction({
+                ...settings,
+                preModerationEnabled: next,
+              });
               setMessage(
                 error ??
                   (next
@@ -53,6 +56,108 @@ export function PreModerationForm({
         )}
       </div>
       {message && <p className="text-xs text-muted-foreground">{message}</p>}
+    </div>
+  );
+}
+
+export function PlatformDefaultsForm({
+  settings,
+}: {
+  settings: PlatformSettings;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [fee, setFee] = useState(String(settings.platformFeePercent));
+  const [window, setWindow] = useState(
+    settings.defaultAntiSnipeWindowSecs?.toString() ?? ""
+  );
+  const [extension, setExtension] = useState(
+    settings.defaultAntiSnipeExtensionSecs?.toString() ?? ""
+  );
+  const [message, setMessage] = useState<string | null>(null);
+  const [isError, setIsError] = useState(false);
+
+  const save = () =>
+    startTransition(async () => {
+      const win = window.trim() ? Number(window) : null;
+      const ext = extension.trim() ? Number(extension) : null;
+      const error = await updatePlatformSettingsAction({
+        preModerationEnabled: settings.preModerationEnabled,
+        platformFeePercent: Number(fee || 0),
+        defaultAntiSnipeWindowSecs: win,
+        defaultAntiSnipeExtensionSecs: ext,
+      });
+      setIsError(error !== null);
+      setMessage(error ?? "Platform defaults saved");
+    });
+
+  return (
+    <div className="grid max-w-md gap-4">
+      <div className="grid gap-1.5">
+        <Label htmlFor="fee">Platform fee (%)</Label>
+        <Input
+          id="fee"
+          type="number"
+          min={0}
+          max={100}
+          value={fee}
+          onChange={(event) => setFee(event.target.value)}
+          className="h-9 w-28"
+        />
+        <p className="text-xs text-muted-foreground">
+          Deducted from the seller&apos;s payout when an escrow is released.
+        </p>
+      </div>
+
+      <div className="grid gap-1.5">
+        <Label>Default anti-snipe</Label>
+        <div className="flex items-center gap-2">
+          <Input
+            type="number"
+            min={1}
+            max={3600}
+            value={window}
+            placeholder="Window (s)"
+            onChange={(event) => setWindow(event.target.value)}
+            className="h-9 w-32"
+          />
+          <span className="text-sm text-muted-foreground">→ extend by</span>
+          <Input
+            type="number"
+            min={1}
+            max={3600}
+            value={extension}
+            placeholder="Extension (s)"
+            onChange={(event) => setExtension(event.target.value)}
+            className="h-9 w-32"
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          A bid in the last <em>window</em> seconds extends the auction by{" "}
+          <em>extension</em> seconds. Leave both blank to disable by default.
+        </p>
+      </div>
+
+      <div>
+        <Button size="sm" onClick={save} disabled={isPending}>
+          {isPending ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+          ) : (
+            <Save className="size-4" aria-hidden />
+          )}
+          Save defaults
+        </Button>
+      </div>
+      {message && (
+        <p
+          className={
+            isError
+              ? "text-sm text-destructive"
+              : "text-xs text-muted-foreground"
+          }
+        >
+          {message}
+        </p>
+      )}
     </div>
   );
 }
