@@ -6,6 +6,7 @@ import { UserRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
+  { href: "/admin/analytics", label: "Analytics", staff: true },
   { href: "/admin/verifications", label: "Verifications", staff: true },
   { href: "/admin/listings", label: "Listing review", staff: true },
   { href: "/admin/reports", label: "Reports", staff: true },
