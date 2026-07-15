@@ -29,7 +29,9 @@ export function Logo({
             >
                 <Gavel className="size-4" aria-hidden />
             </span>
-            <span className="text-lg tracking-tight">Bidora</span>
+            <span className="font-display text-xl tracking-tight">
+                Bidora
+            </span>
         </Link>
     );
 }

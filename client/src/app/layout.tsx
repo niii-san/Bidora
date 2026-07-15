@@ -1,9 +1,17 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Inter } from "next/font/google";
+import { Fraunces, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
+
+// Warm display serif for headlines — pairs with the stone neutrals and gives
+// the marketplace an editorial, premium feel.
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-display",
+  axes: ["SOFT", "opsz"],
+});
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -30,6 +38,7 @@ export default function RootLayout({
       className={cn(
         "h-full antialiased font-sans",
         inter.variable,
+        fraunces.variable,
         geistMono.variable
       )}
     >
